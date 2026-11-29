@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.29",
+  "version": "2026.11.29.30",
   "updatedAt": "2026-11-29",
-  "reason": "unify-dino-rush-menu-multiplayer-ui"
+  "reason": "fix-dino-multiplayer-stutter-and-camera"
 }
