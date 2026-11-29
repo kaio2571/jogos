@@ -267,6 +267,7 @@ canvas{display:block;width:100%;height:100%}
         <button id="playMenu">Jogar</button>
         <button id="helpMenu" class="alt">Como jogar</button>
         <button id="netMenu" class="gold" style="grid-column:1/-1">Multiplayer Wi-Fi (PIN)</button>
+        <button id="siteHomeBtn" class="alt" style="grid-column:1/-1">← Voltar à tela inicial</button>
       </div>
       <div id="modeActions" class="menu-actions" hidden>
         <button id="g1" class="alt">1 jogador</button>
@@ -783,6 +784,7 @@ addEventListener('keydown',e=>{
   else if(k==='c'&&state==='play')camMode=1-camMode;
   else if(k==='r'&&netRole!=='guest')menu();
 });
+$('siteHomeBtn').addEventListener('click',()=>{if(netRole)leaveNet();window.location.assign(new URL('./index.html',window.location.href).href)});
 $('playMenu').addEventListener('click',showModeMenu);
 $('helpMenu').addEventListener('click',showHelp);
 $('backMenu').addEventListener('click',menu);
@@ -890,7 +892,7 @@ requestAnimationFrame(loop);
 
 <script>
 (() => {
-  const APP_VERSION = "2026.11.29.7";
+  const APP_VERSION = "2026.11.29.8";
   const appRoot = new URL("./", window.location.href);
   let checking = false;
   let redirecting = false;
