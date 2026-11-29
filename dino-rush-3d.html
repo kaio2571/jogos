@@ -742,6 +742,7 @@ function randomMpPin(){const a=new Uint32Array(1);if(crypto&&crypto.getRandomVal
 function mpError(e){const t=e&&e.type||'';if(t==='peer-unavailable')return 'Não encontramos essa sala. Confira o PIN.';if(t==='unavailable-id')return 'Esse PIN já está ocupado. Vamos escolher outro.';if(t==='browser-incompatible')return 'Este navegador não oferece suporte à conexão multiplayer.';if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed')return 'Falha no serviço de conexão. Confira a internet.';if(t==='webrtc')return 'Não foi possível conectar os aparelhos diretamente. Confira a rede.';return 'Não foi possível conectar. Tente novamente.';}
 function openMpPeer(id){return new Promise((resolve,reject)=>{let done=false,p;const timer=setTimeout(()=>{if(done)return;done=true;try{p&&p.destroy()}catch(e){}reject(new Error('timeout'));},12000);try{p=new Peer(id,{debug:0});}catch(e){clearTimeout(timer);reject(e);return;}p.on('open',()=>{if(done)return;done=true;clearTimeout(timer);resolve(p);});p.on('error',e=>{if(done)return;done=true;clearTimeout(timer);try{p.destroy()}catch(x){}reject(e);});});}
 function leaveMultiplayer(){
+ interpolateMpSnapshots._cache=null;
  clearTimeout(netRoomTimer);clearTimeout(netConnectTimer);netRoomTimer=netConnectTimer=null;mpPlayers=null;mpTargetPlayers=null;mpLastSnapshotAt=0;mpStaleShown=false;mpSnapshotBuffer=[];mpLastSnapshotSeq=0;mpSimTime=0;mpSnapshotSeq=0;mpPendingInput=null;mpLastInputAck=0;mpRemoteInput=null;mpRemoteInputSeq=0;mpRemoteAppliedSeq=0;mpRemoteJumpSeq=0;mpRemoteDuckSeq=0;mpGuestJumpSeq=0;mpGuestDuckSeq=0;
  const ch=netChannel,p=netPeer;netRole=null;netChannel=null;netPeer=null;netRoomCode='';mpPlayers=null;clearTimeout(netSnapshotTimer);
  try{if(ch)ch.close()}catch(e){}try{if(p&&!p.destroyed)p.destroy()}catch(e){}
@@ -782,6 +783,7 @@ function joinMpRoom(){
  netConnectTimer=setTimeout(()=>{if(netRole==='guest'&&(!netChannel||!netChannel.open)){leaveMultiplayer();$('#mp-join-panel').hidden=false;mpStatus('Sala não encontrada. Confira o PIN e tente novamente.');}},18000);
 }
 function startMultiplayer(){
+ interpolateMpSnapshots._cache=null;
  setWorldSeed(createRandomSeed());
  reset();mpPlayers=[{lane:0,x:-LW,y:0,vy:0,slide:0,alive:true,coins:0},{lane:2,x:LW,y:0,vy:0,slide:0,alive:true,coins:0}];mpRemotePresenceSeq=0;mpRemoteHeartbeatAt=performance.now();mpGuestPresenceSeq=0;mpGuestPresenceTimer=0;
  netObsSeq=0;netCoinSeq=0;netSnapshotTimer=0;mpGuestCoins=0;mpSimTime=0;mpSnapshotSeq=0;mpLastSnapshotSeq=0;mpSnapshotBuffer=[];mpLastSnapshotAt=0;mpInputSeq=0;mpLastInputAt=0;mpPendingInput=null;mpLastInputAck=0;mpRemoteInput=null;mpRemoteInputSeq=0;mpRemoteAppliedSeq=0;mpRemoteJumpSeq=0;mpRemoteDuckSeq=0;mpGuestJumpSeq=0;mpGuestDuckSeq=0;state='run';rivalDino.visible=true;rivalShadow.visible=true;
@@ -897,12 +899,22 @@ function interpolateMpSnapshots(){
  let a=mpSnapshotBuffer[0],b=latest;
  for(let i=1;i<mpSnapshotBuffer.length;i++){if(mpSnapshotBuffer[i].simTime>=renderTime){a=mpSnapshotBuffer[i-1];b=mpSnapshotBuffer[i];break;}}
  const span=b.simTime-a.simTime,alpha=span>0?Math.max(0,Math.min(1,(renderTime-a.simTime)/span)):1,lerp=(x,y)=>x+(y-x)*alpha;
- const renderObjects={obs:[...new Map([...a.obs,...b.obs].map(o=>[o.id,o])).values()],coins:[...new Map([...a.coins,...b.coins].map(c=>[c.id,c])).values()]};
- syncGuestObjects(renderObjects);
+ /* Índices e reconciliação estrutural são refeitos somente quando o par de snapshots muda,
+    nunca a cada frame de renderização. */
+ const key=a.seq+':'+b.seq;
+ let cache=interpolateMpSnapshots._cache;
+ if(!cache||cache.key!==key){
+  const obsA=new Map(a.obs.map(o=>[o.id,o])),obsB=new Map(b.obs.map(o=>[o.id,o]));
+  const coinsA=new Map(a.coins.map(c=>[c.id,c])),coinsB=new Map(b.coins.map(c=>[c.id,c]));
+  const merge=(left,right)=>{const map=new Map(left);right.forEach((v,id)=>map.set(id,v));return [...map.values()];};
+  syncGuestObjects({obs:merge(obsA,obsB),coins:merge(coinsA,coinsB)});
+  cache={key,obsA,obsB,coinsA,coinsB};
+  interpolateMpSnapshots._cache=cache;
+ }
  for(let i=0;i<2;i++){if(netRole==='guest'&&i===1)continue;const p=mpPlayers[i],pa=a.players[i],pb=b.players[i];if(!p||!pa||!pb)continue;p.x=lerp(pa.x,pb.x);p.y=lerp(pa.y,pb.y);p.lane=alpha<.5?pa.lane:pb.lane;p.slide=lerp(pa.slide,pb.slide);p.alive=alpha<.5?pa.alive:pb.alive;p.coins=pb.coins;}
- const entity=(listA,listB,id)=>{const va=listA.find(v=>v.id===id),vb=listB.find(v=>v.id===id);if(va&&vb)return {x:lerp(va.x,vb.x),y:lerp(va.y??0,vb.y??0),z:lerp(va.z,vb.z)};return vb||va;};
- for(const o of obs){const v=entity(a.obs,b.obs,o.id);if(v){o.m.position.x=v.x;o.m.position.z=v.z;}}
- for(const c of coins){const v=entity(a.coins,b.coins,c.userData.netId);if(v){c.position.x=v.x;c.position.y=v.y;c.position.z=v.z;}}
+ const entity=(left,right,id)=>{const va=left.get(id),vb=right.get(id);if(va&&vb)return {x:lerp(va.x,vb.x),y:lerp(va.y??0,vb.y??0),z:lerp(va.z,vb.z)};return vb||va;};
+ for(const o of obs){const v=entity(cache.obsA,cache.obsB,o.id);if(v){o.m.position.x=v.x;o.m.position.z=v.z;}}
+ for(const c of coins){const v=entity(cache.coinsA,cache.coinsB,c.userData.netId);if(v){c.position.x=v.x;c.position.y=v.y;c.position.z=v.z;}}
  dist=lerp(a.dist,b.dist);speed=b.speed;
 }
 function finishMultiplayer(winner,message,notify=true){
@@ -1045,15 +1057,15 @@ if(perfDebug){perfPanel=document.createElement('pre');perfPanel.style.cssText='p
 const clock=new THREE.Clock();let lastHud='',lastCameraFov=-1;
 let slowFrameEMA=16.7,qualityFrameCounter=0;
 function applyRenderQualityProfile(){
- const hostProfile=netRole==='host';
- const profileMax=hostProfile?(isTouchDevice ? 0.85 : 1.0):maxRenderScale;
- const profileMin=hostProfile ? 0.55 : 0.65;
- const next=Math.max(profileMin,Math.min(profileMax,renderScale));
+ /* Solo e multiplayer compartilham o mesmo orçamento visual inicial.
+    A escala continua adaptativa e só cai quando o frame-time realmente exige. */
+ const profileMin=0.65;
+ const next=Math.max(profileMin,Math.min(maxRenderScale,renderScale));
  if(Math.abs(next-renderScale)>.001){renderScale=next;R.setPixelRatio(renderScale);}
- hostVisualBudget=hostProfile;
+ hostVisualBudget=false;
  applyBiomeScenery();
- clouds.forEach((cloud,i)=>cloud.visible=!hostProfile||i%2===0);
- if(ridges[2])ridges[2].visible=!hostProfile;
+ clouds.forEach(cloud=>cloud.visible=true);
+ if(ridges[2])ridges[2].visible=true;
 }
 function hostSimulationStep(simDt){
  if(simDt>0&&state==='run'&&netRole==='host'&&mpPlayers){
@@ -1087,7 +1099,7 @@ setInterval(()=>{
  let steps=0;
  while(hostSimAccumulator>=HOST_STEP&&steps<3){hostSimulationStep(HOST_STEP);hostSimAccumulator-=HOST_STEP;steps++;}
  if(steps===3&&hostSimAccumulator>=HOST_STEP)hostSimAccumulator=0;
-},8);
+},16);
 function tick(){
  requestAnimationFrame(tick);
  const frameStart=performance.now();
@@ -1102,13 +1114,12 @@ function tick(){
   qualityFrameCounter=0;
   /* O anfitrião executa a simulação autoritativa e ainda renderiza os dois
      jogadores. Reserva mais margem de GPU durante a sessão multiplayer. */
-  const hostProfile=netRole==='host';
-  const profileMax=hostProfile?(isTouchDevice?.85:1.0):maxRenderScale;
-  const profileMin=hostProfile?.55:.65;
-  const downThreshold=hostProfile?19:24;
-  const recoveryThreshold=hostProfile ? 17.2 : 17;
-  const downStep=hostProfile ? 0.12 : 0.08
-  const recoveryStep=hostProfile ? 0.02 : 0.025
+  const profileMax=maxRenderScale;
+  const profileMin=0.65;
+  const downThreshold=24;
+  const recoveryThreshold=17;
+  const downStep=0.08;
+  const recoveryStep=0.025;
   if(renderScale>profileMax){
    renderScale=profileMax;
    R.setPixelRatio(renderScale);
