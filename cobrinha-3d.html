@@ -566,6 +566,7 @@ function restoreDeathVisuals(){
     player.headMat.transparent=false;
     player.headMat.opacity=1;
     player.headMat.depthWrite=true;
+    player.headMat.needsUpdate=true;
     player.headMat.color.set(player.c.head);
     player.bodies.forEach(mesh=>{
       mesh.scale.set(1,1,1);
@@ -573,6 +574,7 @@ function restoreDeathVisuals(){
         mesh.material.transparent=false;
         mesh.material.opacity=1;
         mesh.material.depthWrite=true;
+        mesh.material.needsUpdate=true;
       }
     });
   });
@@ -583,7 +585,7 @@ function startDeathAnimation(deadFlags,remote=false){
     return;
   }
   deathPlayers=P.map((_,index)=>!!deadFlags[index]);
-  const duration=reducedMotion?.18:.72;
+  const duration=reducedMotion ? 0.18 : 0.72;
   const entries=[];
   P.forEach((player,playerIndex)=>{
     if(!deathPlayers[playerIndex])return;
@@ -591,6 +593,7 @@ function startDeathAnimation(deadFlags,remote=false){
     player.headMat.transparent=true;
     player.headMat.opacity=1;
     player.headMat.depthWrite=false;
+    player.headMat.needsUpdate=true;
     entries.push({
       object:player.head,material:player.headMat,kind:'head',
       delay:0,baseY:player.head.position.y,scale:player.head.scale.clone()
@@ -602,6 +605,7 @@ function startDeathAnimation(deadFlags,remote=false){
       material.transparent=true;
       material.opacity=1;
       material.depthWrite=false;
+      material.needsUpdate=true;
       entries.push({
         object:mesh,material,kind:'body',
         delay:Math.min((i+1)*.022,.2),baseY:mesh.position.y,scale:mesh.scale.clone()
