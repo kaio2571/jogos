@@ -1,5 +1,5 @@
 /* Kaio Games: carregamento online prioritário, cache como fallback offline. */
-const CACHE_NAME = "kaio-games-pages-2026.11.29.26";
+const CACHE_NAME = "kaio-games-pages-2026.11.29.27";
 
 self.addEventListener("install", event => {
   event.waitUntil(self.skipWaiting());
