@@ -364,6 +364,7 @@ async function createNetRoom(){
   }
   netPeer=connectedPeer;netRoomCode=chosenCode;
   $('netRoomCode').textContent=chosenCode;
+  $('netCancelHost').textContent='Cancelar sala';
   netStatus('Sala pronta. Compartilhe o código e aguarde o outro jogador.');
   netPeer.on('connection',connection=>{
     if(!netRole||netRole!=='host'||netChannel){connection.close();return}
@@ -391,6 +392,7 @@ function joinNetRoom(){
   netRole='guest';mode=2;updateWrapClass();state='connecting';
   $('netInitialButtons').hidden=true;$('netJoinPanel').hidden=true;$('netHostPanel').hidden=false;
   $('netRoomCode').textContent=code;
+  $('netCancelHost').textContent='Cancelar conexão';
   netStatus('Procurando a sala...');
   try{netPeer=new Peer({debug:0})}
   catch(error){netStatus('Não foi possível iniciar a conexão. Tente novamente.');leaveNet();return}
@@ -606,6 +608,7 @@ $('netPinInput').addEventListener('keydown',event=>{
   if(event.key==='Enter'){event.preventDefault();joinNetRoom()}
 });
 $('netCancelHost').addEventListener('click',()=>{leaveNet();showNetMenu()});
+$('netCancelJoin').addEventListener('click',()=>{leaveNet();showNetMenu()});
 $('netCancelJoin').addEventListener('click',showNetMenu);
 $('netBackBtn').addEventListener('click',()=>{leaveNet();menu()});
 $('netLeaveBtn').addEventListener('click',()=>{leaveNet();menu()});
