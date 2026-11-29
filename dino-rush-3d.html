@@ -337,9 +337,10 @@ const $=s=>document.querySelector(s),LW=2.2,pad=n=>String(n).padStart(5,'0');
 
 /* ---------- cena ---------- */
 const stage=$('#stage'),cv=$('#cv');
+const isTouchDevice=matchMedia('(pointer:coarse)').matches;
 let R;
 try{
- R=new THREE.WebGLRenderer({canvas:cv,antialias:true});
+ R=new THREE.WebGLRenderer({canvas:cv,antialias:!isTouchDevice,powerPreference:'high-performance',stencil:false});
 }catch(error){
  $('#ov').hidden=false;
  $('#ot').textContent='WebGL indisponível';
@@ -347,8 +348,8 @@ try{
  $('#go').hidden=true;
  throw error;
 }
-const isTouchDevice=matchMedia('(pointer:coarse)').matches;
-R.setPixelRatio(Math.min(window.devicePixelRatio||1,isTouchDevice?1.5:2));
+let renderScale=isTouchDevice?1:Math.min(window.devicePixelRatio||1,1.5);
+R.setPixelRatio(renderScale);
 R.outputEncoding=THREE.sRGBEncoding;
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xffffff,32,105);
 const cam=new THREE.PerspectiveCamera(60,1,.1,140);
@@ -583,7 +584,7 @@ let AC,muted=false;function beep(f,d,ty,v,f2){if(muted)return;try{AC=AC||new(win
 /* ---------- jogo ---------- */
 let state='ready',lock=0,dist=0,nCoins=0,speed=14,laneI=1,px=0,py=0,vy=0,slideT=0,wantSlide=false,ph=1.6,safe=1,sinceRow=0,gap=26,shake=0,phase=0,best=0;
 const NET_PEER_PREFIX='kaio-kbg-dino-';
-let netRole=null,netPeer=null,netChannel=null,netRoomCode='',netRoomTimer=null,netConnectTimer=null,netSnapshotTimer=0,netObsSeq=0,netCoinSeq=0,mpPlayers=null,mpTargetPlayers=null,mpLastSnapshotAt=0,mpGuestCoins=0,mpStaleShown=false;
+let netRole=null,netPeer=null,netChannel=null,netRoomCode='',netRoomTimer=null,netConnectTimer=null,netSnapshotTimer=0,netObsSeq=0,netCoinSeq=0,mpPlayers=null,mpTargetPlayers=null,mpLastSnapshotAt=0,mpGuestCoins=0,mpStaleShown=false,mpInputSeq=0,mpLastInputAt=0;
 const mpActive=()=>netRole==='host'||netRole==='guest';
 const localPlayerIndex=()=>netRole==='guest'?1:0;
 try{best=+localStorage.getItem('dinorush')||0}catch(e){}
@@ -736,8 +737,22 @@ function applyMpInput(index,action){
 }
 function mpAction(action){
  if(!mpActive()||state!=='run')return;
- if(netRole==='host')applyMpInput(0,action);
- else if(netChannel&&netChannel.open)netChannel.send({kind:'input',action});
+ if(netRole==='host'){applyMpInput(0,action);return;}
+ if(!netChannel||!netChannel.open)return;
+ /* Previsão local: o visitante vê sua resposta de controle imediatamente,
+    sem esperar o ciclo de ida e volta até o anfitrião. */
+ const p=mpPlayers&&mpPlayers[1],t=mpTargetPlayers&&mpTargetPlayers[1];
+ if(p&&t){
+  if(action==='left'||action==='right'){
+   const next=Math.max(0,Math.min(2,(t.lane??p.lane)+(action==='left'?-1:1)));
+   t.lane=next;t.x=(next-1)*LW;
+  }else if(action==='jump'&&p.y<=.15){p.y=1.25;t.y=1.25;}
+  else if(action==='duck'){p.slide=.75;t.slide=.75;}
+ }
+ const now=performance.now();
+ if(now-mpLastInputAt<35)return;
+ mpLastInputAt=now;
+ try{netChannel.send({kind:'input',action,seq:++mpInputSeq});}catch(e){}
 }
 function mpSnapshot(){
  return {kind:'snapshot',state,dist,speed,biome:activeBiomeIndex,players:mpPlayers.map(p=>({lane:p.lane,x:p.x,y:p.y,slide:p.slide,alive:p.alive,coins:p.coins})),obs:obs.map(o=>({id:o.id,kind:o.kind,x:o.m.position.x,z:o.m.position.z})),coins:coins.map(o=>({id:o.userData.netId,x:o.position.x,y:o.position.y,z:o.position.z})),winner:mpPlayers.findIndex(p=>p.alive)};
@@ -755,7 +770,8 @@ function syncGuestObjects(snapshot){
  incoming.forEach(data=>{let o=existing.get(data.id);if(!o){const lane=Math.max(0,Math.min(2,Math.round(data.x/LW+1)));place(data.kind,lane,data.z);o=obs[obs.length-1];o.id=data.id;o.m.position.set(data.x,0,data.z);}o.targetX=data.x;o.targetZ=data.z;});
  const incomingCoins=new Map(snapshot.coins.map(o=>[o.id,o]));
  for(let i=coins.length-1;i>=0;i--){const id=coins[i].userData.netId;if(!incomingCoins.has(id)){scene.remove(coins[i]);coins.splice(i,1);}}
- incomingCoins.forEach(data=>{let o=coins.find(x=>x.userData.netId===data.id);if(!o){o=new THREE.Mesh(coinGeo,mGold);o.userData.netId=data.id;o.position.set(data.x,data.y,data.z);scene.add(o);coins.push(o);}o.targetX=data.x;o.targetY=data.y;o.targetZ=data.z;});
+ const existingCoins=new Map(coins.map(o=>[o.userData.netId,o]));
+ incomingCoins.forEach(data=>{let o=existingCoins.get(data.id);if(!o){o=new THREE.Mesh(coinGeo,mGold);o.userData.netId=data.id;o.position.set(data.x,data.y,data.z);scene.add(o);coins.push(o);}o.targetX=data.x;o.targetY=data.y;o.targetZ=data.z;});
 }
 function applyMpSnapshot(m){
  if(!Array.isArray(m.players)||m.players.length!==2)return;
@@ -906,9 +922,13 @@ document.addEventListener('visibilitychange',()=>{
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();let lastHud='';
+let frameCounter=0,slowFrameEMA=16.7;
 function tick(){
  requestAnimationFrame(tick);
- const dt=Math.min(clock.getDelta(),.05);
+ const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
+ slowFrameEMA=slowFrameEMA*.92+rawDt*1000*.08;
+ if(isTouchDevice&&slowFrameEMA>29&&renderScale>.72){renderScale=Math.max(.72,renderScale-.08);R.setPixelRatio(renderScale);}
+ else if(isTouchDevice&&slowFrameEMA<19&&renderScale<1){renderScale=Math.min(1,renderScale+.02);R.setPixelRatio(renderScale);}
  const tx=(laneI-1)*LW;
  if(state==='run'&&netRole==='host'&&mpPlayers){
   speed=Math.min(50,14+dist*.01);const ds=speed*dt;dist+=ds;syncBiome();
@@ -926,8 +946,26 @@ function tick(){
  }else if(state==='run'&&netRole==='guest'&&mpPlayers){
   const ds=speed*dt,blend=Math.min(1,dt*15);
   if(mpTargetPlayers)for(let i=0;i<mpPlayers.length;i++){const p=mpPlayers[i],t=mpTargetPlayers[i];if(!p||!t)continue;p.x+=(t.x-p.x)*blend;p.y+=(t.y-p.y)*blend;p.lane=t.lane;p.slide=t.slide;p.alive=t.alive;p.coins=t.coins;}
-  for(const o of obs){if(Number.isFinite(o.targetX))o.m.position.x+=(o.targetX-o.m.position.x)*blend;if(Number.isFinite(o.targetZ))o.m.position.z+=(o.targetZ-o.m.position.z)*blend;}
-  for(const coin of coins){if(Number.isFinite(coin.targetX))coin.position.x+=(coin.targetX-coin.position.x)*blend;if(Number.isFinite(coin.targetY))coin.position.y+=(coin.targetY-coin.position.y)*blend;if(Number.isFinite(coin.targetZ))coin.position.z+=(coin.targetZ-coin.position.z)*blend;coin.rotation.y+=dt*5;}
+  /* O mundo também avança localmente entre snapshots; os pacotes corrigem
+     apenas o erro acumulado, evitando o efeito de parar a cada pacote. */
+  for(let i=obs.length-1;i>=0;i--){
+   const o=obs[i];
+   if(Number.isFinite(o.targetZ))o.targetZ+=ds;
+   o.m.position.z+=ds;
+   if(Number.isFinite(o.targetZ))o.m.position.z+=(o.targetZ-o.m.position.z)*Math.min(1,dt*5);
+   if(Number.isFinite(o.targetX))o.m.position.x+=(o.targetX-o.m.position.x)*Math.min(1,dt*12);
+   if(o.m.position.z>14){scene.remove(o.m);obs.splice(i,1);}
+  }
+  for(let i=coins.length-1;i>=0;i--){
+   const coin=coins[i];
+   if(Number.isFinite(coin.targetZ))coin.targetZ+=ds;
+   coin.position.z+=ds;
+   if(Number.isFinite(coin.targetZ))coin.position.z+=(coin.targetZ-coin.position.z)*Math.min(1,dt*5);
+   if(Number.isFinite(coin.targetX))coin.position.x+=(coin.targetX-coin.position.x)*Math.min(1,dt*12);
+   if(Number.isFinite(coin.targetY))coin.position.y+=(coin.targetY-coin.position.y)*Math.min(1,dt*12);
+   coin.rotation.y+=dt*5;
+   if(coin.position.z>8){scene.remove(coin);coins.splice(i,1);}
+  }
   for(const d of dashes){d.position.z+=ds;if(d.position.z>12)d.position.z-=216;}
   for(const cloud of clouds){cloud.position.x+=dt*.22;if(cloud.position.x>25)cloud.position.x=-25;}
   if(mpLastSnapshotAt&&performance.now()-mpLastSnapshotAt>5000&&!mpStaleShown){mpStaleShown=true;state='paused';show('Conexão instável','Não recebemos atualizações do anfitrião há alguns segundos. Verifique a rede ou volte ao menu.','Voltar ao menu');$('#go').onclick=()=>{leaveMultiplayer();showMenu();};}
