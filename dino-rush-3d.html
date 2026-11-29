@@ -838,16 +838,15 @@ function applyRemotePresence(m){
     !Number.isInteger(m.lane)||m.lane<0||m.lane>2||
     !Number.isFinite(m.x)||m.x< -LW-.8||m.x>LW+.8||
     !Number.isFinite(m.y)||m.y<0||m.y>2.5||
-    !Number.isFinite(m.slide)||m.slide<0||m.slide>1||
-    typeof m.alive!=='boolean')return;
+    !Number.isFinite(m.slide)||m.slide<0||m.slide>1)return;
  mpRemotePresenceSeq=m.seq;mpRemoteHeartbeatAt=performance.now();
- const p=mpPlayers[1];p.lane=m.lane;p.x=m.x;p.y=m.y;p.slide=m.slide;p.alive=m.alive;
+ const p=mpPlayers[1];if(!p.alive)return;p.lane=m.lane;p.x=m.x;p.y=m.y;p.slide=m.slide;
 }
 function sendMpPresence(){
  if(netRole!=='guest'||!netChannel||!netChannel.open||!mpPlayers||!mpPlayers[1])return;
  const p=mpPlayers[1],dc=netChannel.dataChannel;
  if(dc&&Number(dc.bufferedAmount)>8*1024)return;
- try{netChannel.send({kind:'presence',seq:++mpGuestPresenceSeq,heartbeat:true,lane:p.lane,x:p.x,y:p.y,slide:p.slide,alive:p.alive});}catch(e){}
+ try{netChannel.send({kind:'presence',seq:++mpGuestPresenceSeq,heartbeat:true,lane:p.lane,x:p.x,y:p.y,slide:p.slide});}catch(e){}
 }
 /* Heartbeat continua durante pausa; não depende do estado visual da corrida. */
 setInterval(()=>{if(netRole==='guest')sendMpPresence();},50);
