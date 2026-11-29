@@ -930,29 +930,36 @@ document.addEventListener('visibilitychange',()=>{
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();let lastHud='',lastCameraFov=-1;
+const SIM_STEP=1/60;let simAccumulator=0;
 let slowFrameEMA=16.7;
 function tick(){
  requestAnimationFrame(tick);
  const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
+ /* A simulação autoritativa do anfitrião roda no máximo a 60 Hz.
+    A renderização continua no ritmo do requestAnimationFrame, sem alterar
+    as regras de colisão, coleta, sobrevivência ou vitória. */
+ simAccumulator=Math.min(.1,simAccumulator+Math.min(rawDt,.1));
+ let simDt=0;
+ if(simAccumulator>=SIM_STEP){simDt=simAccumulator;simAccumulator=0;}
  slowFrameEMA=slowFrameEMA*.92+rawDt*1000*.08;
  if(isTouchDevice&&slowFrameEMA>29&&renderScale>.72){renderScale=Math.max(.72,renderScale-.08);R.setPixelRatio(renderScale);}
  else if(isTouchDevice&&slowFrameEMA<19&&renderScale<1){renderScale=Math.min(1,renderScale+.02);R.setPixelRatio(renderScale);}
  const tx=(laneI-1)*LW;
- if(state==='run'&&netRole==='host'&&mpPlayers){
-  speed=Math.min(50,14+dist*.01);const ds=speed*dt;dist+=ds;syncBiome();
-  for(const p of mpPlayers){if(!p.alive)continue;p.x+=( (p.lane-1)*LW-p.x)*Math.min(1,14*dt);p.vy-=34*dt;p.y+=p.vy*dt;if(p.y<=0){p.y=0;p.vy=0;}if(p.slide>0)p.slide=Math.max(0,p.slide-dt);}
+ if(simDt>0&&state==='run'&&netRole==='host'&&mpPlayers){
+  speed=Math.min(50,14+dist*.01);const ds=speed*simDt;dist+=ds;syncBiome();
+  for(const p of mpPlayers){if(!p.alive)continue;p.x+=( (p.lane-1)*LW-p.x)*Math.min(1,14*simDt);p.vy-=34*simDt;p.y+=p.vy*simDt;if(p.y<=0){p.y=0;p.vy=0;}if(p.slide>0)p.slide=Math.max(0,p.slide-simDt);}
   sinceRow+=ds;if(sinceRow>=gap){sinceRow=0;gap=Math.max(24,speed*1.15)+Math.random()*8;row();}
   for(let i=obs.length-1;i>=0;i--){const o=obs[i],p=o.m.position,prevZ=p.z;p.z+=ds;if(p.z>14){removeObstacleAt(i);continue;}const crossed=prevZ<=o.hz+.4&&p.z>=-(o.hz+.4);if(crossed){for(const player of mpPlayers){if(!player.alive)continue;const vertical=player.y<o.y1&&player.y+(player.slide>0?.8:1.6)>o.y0;if(Math.abs(p.x-player.x)<o.hw+.42&&vertical)player.alive=false;}}}
-  for(let i=coins.length-1;i>=0;i--){const coin=coins[i],prevZ=coin.position.z;coin.position.z+=ds;coin.rotation.y+=dt*5;let collected=false;for(const player of mpPlayers){if(!player.alive)continue;if(prevZ<=1&&coin.position.z>=-1&&Math.abs(coin.position.x-player.x)<.9&&coin.position.y>player.y-.3&&coin.position.y<player.y+(player.slide>0?.8:1.6)+.3){player.coins++;if(mpPlayers[0]===player){nCoins++;bankCoins++;saveBank();}collected=true;}}if(coin.position.z>8||collected){scene.remove(coin);coins.splice(i,1);}}
+  for(let i=coins.length-1;i>=0;i--){const coin=coins[i],prevZ=coin.position.z;coin.position.z+=ds;coin.rotation.y+=simDt*5;let collected=false;for(const player of mpPlayers){if(!player.alive)continue;if(prevZ<=1&&coin.position.z>=-1&&Math.abs(coin.position.x-player.x)<.9&&coin.position.y>player.y-.3&&coin.position.y<player.y+(player.slide>0?.8:1.6)+.3){player.coins++;if(mpPlayers[0]===player){nCoins++;bankCoins++;saveBank();}collected=true;}}if(coin.position.z>8||collected){scene.remove(coin);coins.splice(i,1);}}
   for(const d of dashes){d.position.z+=ds;if(d.position.z>12)d.position.z-=216}
   for(const m of deco){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=132+Math.random()*18;m.position.x=side();}}}
   for(const set of biomeScenery){for(const m of set){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=138+Math.random()*22;m.position.x=side();}}}}
   for(const m of markers){if(m.visible){m.position.z+=ds;if(m.position.z>12)m.position.z-=126;}}
-  for(const cloud of clouds){cloud.position.x+=dt*.22;if(cloud.position.x>25)cloud.position.x=-25;}
-  phase+=dt*speed*.7;netSnapshotTimer+=dt;if(netSnapshotTimer>=.12){netSnapshotTimer=0;sendMpSnapshot();}
+  for(const cloud of clouds){cloud.position.x+=simDt*.22;if(cloud.position.x>25)cloud.position.x=-25;}
+  phase+=simDt*speed*.7;netSnapshotTimer+=simDt;if(netSnapshotTimer>=.12){netSnapshotTimer=0;sendMpSnapshot();}
   if(mpPlayers.some(p=>!p.alive)){const alive=mpPlayers.map((p,i)=>p.alive?i:-1).filter(i=>i>=0);const winner=alive.length===1?alive[0]:-1;finishMultiplayer(winner,winner===-1?'Os dois dinossauros foram eliminados! Empate.':winner===0?'Você venceu! O rival foi eliminado.':'O rival venceu! Seu dinossauro foi eliminado.',true);sendMpSnapshot(true);}
  }else if(state==='run'&&netRole==='guest'&&mpPlayers){
-  const ds=speed*dt,blend=Math.min(1,dt*15);
+  const ds=speed*simDt,blend=Math.min(1,simDt*15);
   if(mpTargetPlayers)for(let i=0;i<mpPlayers.length;i++){const p=mpPlayers[i],t=mpTargetPlayers[i];if(!p||!t)continue;p.x+=(t.x-p.x)*blend;p.y+=(t.y-p.y)*blend;p.lane=t.lane;p.slide=t.slide;p.alive=t.alive;p.coins=t.coins;}
   /* O mundo também avança localmente entre snapshots; os pacotes corrigem
      apenas o erro acumulado, evitando o efeito de parar a cada pacote. */
@@ -960,28 +967,28 @@ function tick(){
    const o=obs[i];
    if(Number.isFinite(o.targetZ))o.targetZ+=ds;
    o.m.position.z+=ds;
-   if(Number.isFinite(o.targetZ))o.m.position.z+=(o.targetZ-o.m.position.z)*Math.min(1,dt*5);
-   if(Number.isFinite(o.targetX))o.m.position.x+=(o.targetX-o.m.position.x)*Math.min(1,dt*12);
+   if(Number.isFinite(o.targetZ))o.m.position.z+=(o.targetZ-o.m.position.z)*Math.min(1,simDt*5);
+   if(Number.isFinite(o.targetX))o.m.position.x+=(o.targetX-o.m.position.x)*Math.min(1,simDt*12);
    if(o.m.position.z>14)removeObstacleAt(i);
   }
   for(let i=coins.length-1;i>=0;i--){
    const coin=coins[i];
    if(Number.isFinite(coin.targetZ))coin.targetZ+=ds;
    coin.position.z+=ds;
-   if(Number.isFinite(coin.targetZ))coin.position.z+=(coin.targetZ-coin.position.z)*Math.min(1,dt*5);
-   if(Number.isFinite(coin.targetX))coin.position.x+=(coin.targetX-coin.position.x)*Math.min(1,dt*12);
-   if(Number.isFinite(coin.targetY))coin.position.y+=(coin.targetY-coin.position.y)*Math.min(1,dt*12);
-   coin.rotation.y+=dt*5;
+   if(Number.isFinite(coin.targetZ))coin.position.z+=(coin.targetZ-coin.position.z)*Math.min(1,simDt*5);
+   if(Number.isFinite(coin.targetX))coin.position.x+=(coin.targetX-coin.position.x)*Math.min(1,simDt*12);
+   if(Number.isFinite(coin.targetY))coin.position.y+=(coin.targetY-coin.position.y)*Math.min(1,simDt*12);
+   coin.rotation.y+=simDt*5;
    if(coin.position.z>8){scene.remove(coin);coins.splice(i,1);}
   }
   for(const d of dashes){d.position.z+=ds;if(d.position.z>12)d.position.z-=216;}
-  for(const cloud of clouds){cloud.position.x+=dt*.22;if(cloud.position.x>25)cloud.position.x=-25;}
+  for(const cloud of clouds){cloud.position.x+=simDt*.22;if(cloud.position.x>25)cloud.position.x=-25;}
   if(mpLastSnapshotAt&&performance.now()-mpLastSnapshotAt>5000&&!mpStaleShown){mpStaleShown=true;state='paused';show('Conexão instável','Não recebemos atualizações do anfitrião há alguns segundos. Verifique a rede ou volte ao menu.','Voltar ao menu');$('#go').onclick=()=>{leaveMultiplayer();showMenu();};}
  }else if(state==='run'&&!netRole){
-  speed=Math.min(50,14+dist*.01);const ds=speed*dt;dist+=ds;syncBiome();
-  px+=(tx-px)*Math.min(1,14*dt);
-  vy-=34*dt;py+=vy*dt;if(py<=0){py=0;vy=0;if(wantSlide){slideT=.75;wantSlide=false}}
-  if(slideT>0)slideT-=dt;
+  speed=Math.min(50,14+dist*.01);const ds=speed*simDt;dist+=ds;syncBiome();
+  px+=(tx-px)*Math.min(1,14*simDt);
+  vy-=34*simDt;py+=vy*simDt;if(py<=0){py=0;vy=0;if(wantSlide){slideT=.75;wantSlide=false}}
+  if(slideT>0)slideT-=simDt;
   ph=slideT>0?.8:1.6;
   sinceRow+=ds;if(sinceRow>=gap){sinceRow=0;gap=Math.max(24,speed*1.15)+Math.random()*8;row()}
   for(let i=obs.length-1;i>=0;i--){
@@ -993,7 +1000,7 @@ function tick(){
    if(crossed&&horizontal&&vertical){die();break}
   }
   for(let i=coins.length-1;i>=0&&state==='run';i--){
-   const c=coins[i],prevZ=c.position.z;c.position.z+=ds;c.rotation.y+=dt*5;
+   const c=coins[i],prevZ=c.position.z;c.position.z+=ds;c.rotation.y+=simDt*5;
    if(c.position.z>8){scene.remove(c);coins.splice(i,1);continue}
    const crossed=prevZ<=1&&c.position.z>=-1;
    if(crossed&&Math.abs(c.position.x-px)<.9&&c.position.y>py-.3&&c.position.y<py+ph+.3){
