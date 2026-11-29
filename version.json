@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.5",
+  "version": "2026.11.29.6",
   "updatedAt": "2026-11-29",
-  "reason": "mobile-multiplayer-stutter-and-renderer-optimization"
+  "reason": "mobile-menu-layout-improvement"
 }
