@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.4",
+  "version": "2026.11.29.5",
   "updatedAt": "2026-11-29",
-  "reason": "mobile-guest-controls-fix"
+  "reason": "mobile-multiplayer-stutter-and-renderer-optimization"
 }
