@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.39",
+  "version": "2026.11.29.40",
   "updatedAt": "2026-11-29",
-  "reason": "acknowledged-retrying-inputs-and-simulation-catchup"
+  "reason": "acknowledged-input-retry-and-bounded-simulation-delta"
 }
