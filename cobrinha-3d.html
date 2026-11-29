@@ -1000,7 +1000,7 @@ function step(){
   const ate=act.filter(p=>p.eat);
   if(ate.length){
     ate.forEach(p=>p.score++);speed=Math.max(70,speed-3*ate.length);
-    boom(food.x,food.z,0xfb7185);beep(ate[0]===P[0]?660:880);placeFood();hud();
+    beep(ate[0]===P[0]?660:880);placeFood();hud();
   }
 }
 
@@ -1145,7 +1145,7 @@ requestAnimationFrame(loop);
 
 <script>
 (() => {
-  const APP_VERSION = "2026.11.29.11";
+  const APP_VERSION = "2026.11.29.12";
   const appRoot = new URL("./", window.location.href);
   let checking = false;
   let redirecting = false;
