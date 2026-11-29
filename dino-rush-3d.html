@@ -591,6 +591,14 @@ try{best=+localStorage.getItem('dinorush')||0}catch(e){}
 const obs=[],coins=[],coinGeo=new THREE.CylinderGeometry(.35,.35,.1,14);coinGeo.rotateX(Math.PI/2);
 const score=()=>Math.floor(dist/4)+nCoins*5;
 
+function disposeObstacle(o){
+ if(!o||!o.m)return;
+ o.m.traverse(node=>{if(node.geometry)node.geometry.dispose();});
+}
+function removeObstacleAt(index){
+ const o=obs[index];if(!o)return;
+ scene.remove(o.m);disposeObstacle(o);obs.splice(index,1);
+}
 function place(k,lane,z){const o=k==='c'?{m:cactus(1),hw:.45,y0:0,y1:1.35,hz:.4}:k==='b'?{m:barrier(),hw:1,y0:1,y1:1.9,hz:.35}:{m:train(),hw:1,y0:0,y1:3.2,hz:4};
  o.kind=k;o.id=++netObsSeq;o.m.position.set((lane-1)*LW,0,z);scene.add(o.m);obs.push(o)}
 function pick(allowTrain=true){
@@ -765,7 +773,7 @@ function sendMpSnapshot(force=false){
 }
 function syncGuestObjects(snapshot){
  const incoming=new Map(snapshot.obs.map(o=>[o.id,o]));
- for(let i=obs.length-1;i>=0;i--){if(!incoming.has(obs[i].id)){scene.remove(obs[i].m);obs.splice(i,1);}}
+ for(let i=obs.length-1;i>=0;i--){if(!incoming.has(obs[i].id))removeObstacleAt(i);}
  const existing=new Map(obs.map(o=>[o.id,o]));
  incoming.forEach(data=>{let o=existing.get(data.id);if(!o){const lane=Math.max(0,Math.min(2,Math.round(data.x/LW+1)));place(data.kind,lane,data.z);o=obs[obs.length-1];o.id=data.id;o.m.position.set(data.x,0,data.z);}o.targetX=data.x;o.targetZ=data.z;});
  const incomingCoins=new Map(snapshot.coins.map(o=>[o.id,o]));
@@ -806,7 +814,7 @@ $('#mp-back').onclick=()=>{leaveMultiplayer();showMenu();};
 $('#mp-copy').onclick=async()=>{try{await navigator.clipboard.writeText(netRoomCode);mpStatus('PIN copiado. Envie para o outro jogador.');}catch(e){mpStatus('PIN da sala: '+netRoomCode);}};
 $('#menu-back').addEventListener('click',()=>{if(netRole)leaveMultiplayer();});
 
-function reset(){obs.forEach(o=>scene.remove(o.m));coins.forEach(c=>scene.remove(c));obs.length=coins.length=0;
+function reset(){for(let i=obs.length-1;i>=0;i--)removeObstacleAt(i);coins.forEach(c=>scene.remove(c));coins.length=0;
  dist=0;nCoins=0;speed=14;laneI=1;px=0;py=0;vy=0;slideT=0;wantSlide=false;safe=1;sinceRow=0;gap=26;dino.rotation.set(0,0,0);rivalDino.visible=false;rivalShadow.visible=false;netObsSeq=0;netCoinSeq=0;setBiome(0,false)}
 function show(t,p,b){
  $('#ot').textContent=t;$('#op').textContent=p;$('#go').textContent=b;$('#ov').hidden=false;
@@ -921,8 +929,8 @@ document.addEventListener('visibilitychange',()=>{
 
 
 /* ---------- loop ---------- */
-const clock=new THREE.Clock();let lastHud='';
-let frameCounter=0,slowFrameEMA=16.7;
+const clock=new THREE.Clock();let lastHud='',lastCameraFov=-1;
+let slowFrameEMA=16.7;
 function tick(){
  requestAnimationFrame(tick);
  const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
@@ -934,7 +942,7 @@ function tick(){
   speed=Math.min(50,14+dist*.01);const ds=speed*dt;dist+=ds;syncBiome();
   for(const p of mpPlayers){if(!p.alive)continue;p.x+=( (p.lane-1)*LW-p.x)*Math.min(1,14*dt);p.vy-=34*dt;p.y+=p.vy*dt;if(p.y<=0){p.y=0;p.vy=0;}if(p.slide>0)p.slide=Math.max(0,p.slide-dt);}
   sinceRow+=ds;if(sinceRow>=gap){sinceRow=0;gap=Math.max(24,speed*1.15)+Math.random()*8;row();}
-  for(let i=obs.length-1;i>=0;i--){const o=obs[i],p=o.m.position,prevZ=p.z;p.z+=ds;if(p.z>14){scene.remove(o.m);obs.splice(i,1);continue;}const crossed=prevZ<=o.hz+.4&&p.z>=-(o.hz+.4);if(crossed){for(const player of mpPlayers){if(!player.alive)continue;const vertical=player.y<o.y1&&player.y+(player.slide>0?.8:1.6)>o.y0;if(Math.abs(p.x-player.x)<o.hw+.42&&vertical)player.alive=false;}}}
+  for(let i=obs.length-1;i>=0;i--){const o=obs[i],p=o.m.position,prevZ=p.z;p.z+=ds;if(p.z>14){removeObstacleAt(i);continue;}const crossed=prevZ<=o.hz+.4&&p.z>=-(o.hz+.4);if(crossed){for(const player of mpPlayers){if(!player.alive)continue;const vertical=player.y<o.y1&&player.y+(player.slide>0?.8:1.6)>o.y0;if(Math.abs(p.x-player.x)<o.hw+.42&&vertical)player.alive=false;}}}
   for(let i=coins.length-1;i>=0;i--){const coin=coins[i],prevZ=coin.position.z;coin.position.z+=ds;coin.rotation.y+=dt*5;let collected=false;for(const player of mpPlayers){if(!player.alive)continue;if(prevZ<=1&&coin.position.z>=-1&&Math.abs(coin.position.x-player.x)<.9&&coin.position.y>player.y-.3&&coin.position.y<player.y+(player.slide>0?.8:1.6)+.3){player.coins++;if(mpPlayers[0]===player){nCoins++;bankCoins++;saveBank();}collected=true;}}if(coin.position.z>8||collected){scene.remove(coin);coins.splice(i,1);}}
   for(const d of dashes){d.position.z+=ds;if(d.position.z>12)d.position.z-=216}
   for(const m of deco){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=132+Math.random()*18;m.position.x=side();}}}
@@ -954,7 +962,7 @@ function tick(){
    o.m.position.z+=ds;
    if(Number.isFinite(o.targetZ))o.m.position.z+=(o.targetZ-o.m.position.z)*Math.min(1,dt*5);
    if(Number.isFinite(o.targetX))o.m.position.x+=(o.targetX-o.m.position.x)*Math.min(1,dt*12);
-   if(o.m.position.z>14){scene.remove(o.m);obs.splice(i,1);}
+   if(o.m.position.z>14)removeObstacleAt(i);
   }
   for(let i=coins.length-1;i>=0;i--){
    const coin=coins[i];
@@ -978,7 +986,7 @@ function tick(){
   sinceRow+=ds;if(sinceRow>=gap){sinceRow=0;gap=Math.max(24,speed*1.15)+Math.random()*8;row()}
   for(let i=obs.length-1;i>=0;i--){
    const o=obs[i],p=o.m.position,prevZ=p.z;p.z+=ds;
-   if(p.z>14){scene.remove(o.m);obs.splice(i,1);continue}
+   if(p.z>14){removeObstacleAt(i);continue}
    const crossed=prevZ<=o.hz+.4&&p.z>=-(o.hz+.4);
    const horizontal=Math.abs(p.x-px)<o.hw+.42;
    const vertical=py<o.y1&&py+ph>o.y0;
@@ -1028,12 +1036,14 @@ function tick(){
  if(mpActive()&&mpPlayers){
   const p0=mpPlayers[0],p1=mpPlayers[1],center=((p0?p0.x:0)+(p1?p1.x:0))*.5;
   const bz=mobilePortrait?8.5+(1-asp)*3:8.5,by=mobilePortrait?5+(1-asp)*1.8:5;
-  cam.fov=mobilePortrait?portraitFov(60):60;cam.updateProjectionMatrix();
+  const targetFov=mobilePortrait?portraitFov(60):60;
+  if(Math.abs(cam.fov-targetFov)>.01){cam.fov=targetFov;cam.updateProjectionMatrix();}
   cam.position.set(center*.35+(Math.random()-.5)*shake*.4,by+(Math.random()-.5)*shake*.4,bz);
   cam.lookAt(center*.25,1.2,-9);
  }else{
   const bz=mobilePortrait?7.2+(1-asp)*3.8:7.2,by=mobilePortrait?4.4+(1-asp)*1.9:4.4;
-  cam.fov=mobilePortrait?portraitFov(baseFov):baseFov;cam.updateProjectionMatrix();
+  const targetFov=mobilePortrait?portraitFov(baseFov):baseFov;
+  if(Math.abs(cam.fov-targetFov)>.01){cam.fov=targetFov;cam.updateProjectionMatrix();}
   cam.position.set(px*.6+(Math.random()-.5)*shake*.4,by+(Math.random()-.5)*shake*.4,bz);
   cam.lookAt(px*.5,1.2,-9);
  }
