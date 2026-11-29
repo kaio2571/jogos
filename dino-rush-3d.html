@@ -742,6 +742,7 @@ function leaveMultiplayer(){
  clearTimeout(netRoomTimer);clearTimeout(netConnectTimer);netRoomTimer=netConnectTimer=null;mpPlayers=null;mpTargetPlayers=null;mpLastSnapshotAt=0;mpStaleShown=false;mpSnapshotBuffer=[];mpLastSnapshotSeq=0;mpSimTime=0;mpSnapshotSeq=0;mpPendingInput=null;mpLastInputAck=0;mpRemoteInput=null;mpRemoteInputSeq=0;mpRemoteAppliedSeq=0;mpRemoteJumpSeq=0;mpRemoteDuckSeq=0;mpGuestJumpSeq=0;mpGuestDuckSeq=0;
  const ch=netChannel,p=netPeer;netRole=null;netChannel=null;netPeer=null;netRoomCode='';mpPlayers=null;clearTimeout(netSnapshotTimer);
  try{if(ch)ch.close()}catch(e){}try{if(p&&!p.destroyed)p.destroy()}catch(e){}
+ applyRenderQualityProfile();
  rivalDino.visible=false;rivalShadow.visible=false;applySkin();
 }
 function setupMpConnection(ch){
@@ -781,6 +782,7 @@ function startMultiplayer(){
  setWorldSeed(createRandomSeed());
  reset();mpPlayers=[{lane:0,x:-LW,y:0,vy:0,slide:0,alive:true,coins:0},{lane:2,x:LW,y:0,vy:0,slide:0,alive:true,coins:0}];
  netObsSeq=0;netCoinSeq=0;netSnapshotTimer=0;mpGuestCoins=0;mpSimTime=0;mpSnapshotSeq=0;mpLastSnapshotSeq=0;mpSnapshotBuffer=[];mpLastSnapshotAt=0;mpInputSeq=0;mpLastInputAt=0;mpPendingInput=null;mpLastInputAck=0;mpRemoteInput=null;mpRemoteInputSeq=0;mpRemoteAppliedSeq=0;mpRemoteJumpSeq=0;mpRemoteDuckSeq=0;mpGuestJumpSeq=0;mpGuestDuckSeq=0;state='run';rivalDino.visible=true;rivalShadow.visible=true;
+ applyRenderQualityProfile();
  mDinoSkin.color.set(0x2587ff);$('#ov').hidden=true;$('#pause').textContent='Ⅱ';beep(440,.1,'square',.04,660);
  if(netRole==='host')sendMpSnapshot(true);
 }
@@ -1027,6 +1029,13 @@ if(perfDebug){perfPanel=document.createElement('pre');perfPanel.style.cssText='p
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();let lastHud='',lastCameraFov=-1;
 let slowFrameEMA=16.7,qualityFrameCounter=0;
+function applyRenderQualityProfile(){
+ const hostProfile=netRole==='host';
+ const profileMax=hostProfile?(isTouchDevice?.85:1.0):maxRenderScale;
+ const profileMin=hostProfile?.55:.65;
+ const next=Math.max(profileMin,Math.min(profileMax,renderScale));
+ if(Math.abs(next-renderScale)>.001){renderScale=next;R.setPixelRatio(renderScale);}
+}
 function tick(){
  requestAnimationFrame(tick);
  const frameStart=performance.now();
@@ -1038,10 +1047,27 @@ function tick(){
  slowFrameEMA=slowFrameEMA*.92+rawDt*1000*.08;
  /* Ajuste gradual de resolução em qualquer dispositivo: prioriza fluidez,
     reduz custo de pixels quando o frame time sobe e recupera sem oscilações. */
- if(++qualityFrameCounter>=30){
+ if(++qualityFrameCounter>=20){
   qualityFrameCounter=0;
-  if(slowFrameEMA>24&&renderScale>.65){renderScale=Math.max(.65,renderScale-.08);R.setPixelRatio(renderScale);}
-  else if(slowFrameEMA<17&&renderScale<maxRenderScale){renderScale=Math.min(maxRenderScale,renderScale+.025);R.setPixelRatio(renderScale);}
+  /* O anfitrião executa a simulação autoritativa e ainda renderiza os dois
+     jogadores. Reserva mais margem de GPU durante a sessão multiplayer. */
+  const hostProfile=netRole==='host';
+  const profileMax=hostProfile?(isTouchDevice?.85:1.0):maxRenderScale;
+  const profileMin=hostProfile?.55:.65;
+  const downThreshold=hostProfile?19:24;
+  const recoveryThreshold=hostProfile?15.5:17;
+  const downStep=hostProfile?.12:.08;
+  const recoveryStep=hostProfile?.015:.025;
+  if(renderScale>profileMax){
+   renderScale=profileMax;
+   R.setPixelRatio(renderScale);
+  }else if(slowFrameEMA>downThreshold&&renderScale>profileMin){
+   renderScale=Math.max(profileMin,renderScale-downStep);
+   R.setPixelRatio(renderScale);
+  }else if(slowFrameEMA<recoveryThreshold&&renderScale<profileMax){
+   renderScale=Math.min(profileMax,renderScale+recoveryStep);
+   R.setPixelRatio(renderScale);
+  }
  }
  const tx=(laneI-1)*LW;
  if(simDt>0&&state==='run'&&netRole==='host'&&mpPlayers){
@@ -1151,7 +1177,7 @@ function tick(){
  if(perfDebug&&perfPanel){
   const frameMs=frameEnd-frameStart,updateMs=updateEnd-frameStart,renderMs=frameEnd-updateEnd;
   perfFrameEMA=perfFrameEMA*.85+frameMs*.15;perfUpdateEMA=perfUpdateEMA*.85+updateMs*.15;perfRenderEMA=perfRenderEMA*.85+renderMs*.15;
-  if(frameEnd-perfLastReport>250){perfLastReport=frameEnd;const dc=netChannel&&netChannel.dataChannel?netChannel.dataChannel.bufferedAmount:0,info=R.info.render;perfPanel.textContent=['DINO RUSH · PERF','Papel: '+(netRole||'solo')+' | Estado: '+state,'FPS aprox.: '+(1000/Math.max(1,perfFrameEMA)).toFixed(1),'Frame: '+perfFrameEMA.toFixed(1)+' ms','Atualização: '+perfUpdateEMA.toFixed(1)+' ms','Renderização: '+perfRenderEMA.toFixed(1)+' ms','Draw calls: '+info.calls+' | Triângulos: '+info.triangles,'Objetos: '+scene.children.length+' | Buffer RTC: '+Math.round(dc/1024)+' KB'].join('\\n');}
+  if(frameEnd-perfLastReport>250){perfLastReport=frameEnd;const dc=netChannel&&netChannel.dataChannel?netChannel.dataChannel.bufferedAmount:0,info=R.info.render;perfPanel.textContent=['DINO RUSH · PERF','Papel: '+(netRole||'solo')+' | Estado: '+state,'FPS aprox.: '+(1000/Math.max(1,perfFrameEMA)).toFixed(1),'Frame: '+perfFrameEMA.toFixed(1)+' ms','Atualização: '+perfUpdateEMA.toFixed(1)+' ms','Renderização: '+perfRenderEMA.toFixed(1)+' ms','Draw calls: '+info.calls+' | Triângulos: '+info.triangles,'Objetos: '+scene.children.length+' | Buffer RTC: '+Math.round(dc/1024)+' KB','Escala render: '+renderScale.toFixed(2)+' | Perfil: '+(netRole==='host'?'anfitrião':'normal')].join('\\n');}
  }
 }
 tick();
