@@ -4,6 +4,11 @@
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="theme-color" content="#07111f" />
+<meta name="mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-capable" content="yes" />
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+<link rel="manifest" href="./ping-pong.webmanifest" />
+<link rel="icon" href="./icon.svg" type="image/svg+xml" />
 <title>RALLY — Ping Pong 3D</title>
 <style>
   :root {
@@ -64,6 +69,14 @@
   #pointToast.show { opacity:1; transform:translate(-50%,-50%) scale(1); }
   #mobileHelp { display:none; }
   #error { display:none; position:absolute; z-index:10; inset:0; place-items:center; padding:25px; text-align:center; background:#07111f; color:white; }
+  #rotateNotice { position:absolute; z-index:20; inset:0; display:flex; align-items:center; justify-content:center; padding:24px; background:rgba(3,10,19,.97); backdrop-filter:blur(12px); text-align:center; }
+  #rotateNotice[hidden] { display:none !important; }
+  .rotate-card { width:min(100%,350px); padding:28px 22px; border:1px solid rgba(67,217,232,.32); border-radius:22px; background:linear-gradient(155deg,rgba(17,39,61,.98),rgba(6,17,31,.98)); box-shadow:0 20px 70px rgba(0,0,0,.48); }
+  .rotate-icon { display:grid; place-items:center; width:76px; height:76px; margin:0 auto 16px; border:2px solid rgba(67,217,232,.65); border-radius:22px; color:var(--cyan); font-size:52px; line-height:1; }
+  .rotate-card h2 { margin:0; font-size:24px; font-weight:900; letter-spacing:-.04em; }
+  .rotate-card p { margin:10px auto 8px; color:var(--white); font-size:14px; line-height:1.5; }
+  .rotate-card span { color:var(--muted); font-size:12px; line-height:1.5; }
+  @media (prefers-reduced-motion:no-preference) { .rotate-icon { animation:rotate-device 2s ease-in-out infinite; } @keyframes rotate-device { 0%,20% { transform:rotate(-45deg); } 70%,100% { transform:rotate(45deg); } } }
   @media (max-width:650px) {
     .topbar { top:max(10px,env(safe-area-inset-top)); width:calc(100% - 20px); }
     .brand-mark { width:31px; height:31px; }
@@ -99,6 +112,14 @@
 <body>
 <div id="game">
   <div id="stage"></div>
+  <div id="rotateNotice" hidden role="status" aria-live="polite">
+    <div class="rotate-card">
+      <div class="rotate-icon" aria-hidden="true">↻</div>
+      <h2>Gire o celular</h2>
+      <p>O RALLY foi feito para jogar na horizontal.</p>
+      <span>A tela cheia será ativada ao iniciar. Vire o aparelho de lado para continuar.</span>
+    </div>
+  </div>
   <div class="vignette"></div>
   <div class="topbar">
     <div class="brand">
@@ -392,7 +413,55 @@
     ui.cpuScore.textContent=cpuScore;
   }
   function updateStatus(text) { ui.status.textContent=text; }
+  const isMobileDevice = () =>
+    (window.matchMedia && window.matchMedia('(pointer: coarse)').matches) ||
+    /Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+
+  function isFullscreenActive() {
+    return !!(document.fullscreenElement || document.webkitFullscreenElement || navigator.standalone === true);
+  }
+
+  function updateOrientationUI() {
+    const portrait = window.matchMedia('(orientation: portrait)').matches;
+    document.getElementById('rotateNotice').hidden = !(isMobileDevice() && gameState === 'playing' && portrait);
+    const button = document.getElementById('fullscreenBtn');
+    const fullscreen = isFullscreenActive();
+    button.setAttribute('aria-label', fullscreen ? 'Sair da tela cheia' : 'Ativar tela cheia');
+    button.title = fullscreen ? 'Sair da tela cheia' : 'Ativar tela cheia';
+  }
+
+  async function enterImmersiveMode() {
+    const gameRoot = document.getElementById('game');
+    if (!isFullscreenActive()) {
+      try {
+        let request;
+        if (gameRoot.requestFullscreen) request = gameRoot.requestFullscreen({ navigationUI: 'hide' });
+        else if (gameRoot.webkitRequestFullscreen) request = gameRoot.webkitRequestFullscreen();
+        if (request && typeof request.then === 'function') await request;
+      } catch (error) {
+        // Alguns navegadores móveis não permitem fullscreen fora de uma PWA instalada.
+      }
+    }
+    if (isMobileDevice() && screen.orientation && typeof screen.orientation.lock === 'function') {
+      try { await screen.orientation.lock('landscape'); }
+      catch (error) {
+        // iOS/Safari e alguns navegadores exigem instalação como PWA ou não expõem o bloqueio.
+      }
+    }
+    updateOrientationUI();
+  }
+
+  async function exitImmersiveMode() {
+    try {
+      if (document.exitFullscreen) await document.exitFullscreen();
+      else if (document.webkitExitFullscreen) document.webkitExitFullscreen();
+    } catch (error) {}
+    try { screen.orientation?.unlock?.(); } catch (error) {}
+    updateOrientationUI();
+  }
+
   function startMatch() {
+    if (isMobileDevice()) enterImmersiveMode();
     unlockAudio();
     playerScore=0; cpuScore=0; updateScore();
     ui.menu.classList.add('hidden'); ui.pause.classList.add('hidden'); ui.end.classList.add('hidden');
@@ -467,7 +536,11 @@
     if(gameState==='playing') { gameState='paused'; ui.pause.classList.remove('hidden'); updateStatus('PAUSADO'); }
   }
   function resumeGame() {
-    if(gameState==='paused') { gameState='playing'; ui.pause.classList.add('hidden'); updateStatus('PARTIDA EM ANDAMENTO'); accumulator=0; clock.getDelta(); }
+    if(gameState==='paused') {
+      if (isMobileDevice()) enterImmersiveMode();
+      gameState='playing'; ui.pause.classList.add('hidden'); updateStatus('PARTIDA EM ANDAMENTO'); accumulator=0; clock.getDelta();
+      updateOrientationUI();
+    }
   }
   function triggerPowerSwing(side='player') {
     if(side==='player') playerPowerTimer=.24;
@@ -852,11 +925,14 @@
     if(gameState==='playing') pauseGame(); else if(gameState==='paused') resumeGame();
   });
   document.getElementById('fullscreenBtn').addEventListener('click',async()=>{
-    try {
-      if(!document.fullscreenElement) await document.getElementById('game').requestFullscreen?.();
-      else await document.exitFullscreen?.();
-    } catch(e) {}
+    if (isFullscreenActive()) await exitImmersiveMode();
+    else await enterImmersiveMode();
   });
+  document.addEventListener('fullscreenchange',updateOrientationUI);
+  document.addEventListener('webkitfullscreenchange',updateOrientationUI);
+  window.addEventListener('resize',updateOrientationUI,{passive:true});
+  window.addEventListener('orientationchange',()=>setTimeout(updateOrientationUI,120));
+  screen.orientation?.addEventListener?.('change',updateOrientationUI);
   document.querySelectorAll('.difficulty button').forEach(btn=>btn.addEventListener('click',()=>{
     level=btn.dataset.level;
     document.querySelectorAll('.difficulty button').forEach(b=>b.classList.toggle('active',b===btn));
@@ -872,7 +948,7 @@
   window.addEventListener('keyup',e=>{ keys[e.code]=false; });
   document.addEventListener('visibilitychange',()=>{ if(document.hidden && gameState==='playing') pauseGame(); });
 
-  try { createScene(); }
+  try { createScene(); updateOrientationUI(); }
   catch(err) { console.error(err); errorBox.style.display='grid'; }
 })();
 </script>
