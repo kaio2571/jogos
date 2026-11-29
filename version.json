@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.42",
+  "version": "2026.11.29.43",
   "updatedAt": "2026-11-29",
-  "reason": "adaptive-render-resolution-all-devices"
+  "reason": "optional-host-performance-diagnostics"
 }
