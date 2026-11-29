@@ -591,13 +591,11 @@ try{best=+localStorage.getItem('dinorush')||0}catch(e){}
 const obs=[],coins=[],coinGeo=new THREE.CylinderGeometry(.35,.35,.1,14);coinGeo.rotateX(Math.PI/2);
 const score=()=>Math.floor(dist/4)+nCoins*5;
 
-function disposeObstacle(o){
- if(!o||!o.m)return;
- o.m.traverse(node=>{if(node.geometry)node.geometry.dispose();});
-}
+/* As geometrias dos obstáculos vêm do cache global G e são compartilhadas.
+   Remover um obstáculo não pode descartá-las, pois outros meshes ainda as usam. */
 function removeObstacleAt(index){
  const o=obs[index];if(!o)return;
- scene.remove(o.m);disposeObstacle(o);obs.splice(index,1);
+ scene.remove(o.m);obs.splice(index,1);
 }
 function place(k,lane,z){const o=k==='c'?{m:cactus(1),hw:.45,y0:0,y1:1.35,hz:.4}:k==='b'?{m:barrier(),hw:1,y0:1,y1:1.9,hz:.35}:{m:train(),hw:1,y0:0,y1:3.2,hz:4};
  o.kind=k;o.id=++netObsSeq;o.m.position.set((lane-1)*LW,0,z);scene.add(o.m);obs.push(o)}
