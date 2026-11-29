@@ -22,9 +22,14 @@ body{background:radial-gradient(ellipse at 50% 38%,var(--bg2),var(--bg1) 72%);co
 #progress-wrap{width:min(340px,78vw);height:6px;margin:9px auto 5px;background:var(--line);border-radius:99px;overflow:hidden}
 #progress{height:100%;width:0;background:linear-gradient(90deg,var(--accent),#42d9e8);border-radius:99px;transition:width .25s}
 #combo{height:19px;color:var(--gold);font-size:12px;font-weight:800;letter-spacing:.08em}
-#hud-tools{position:absolute;right:12px;top:10px;display:flex;align-items:center;justify-content:flex-end;gap:6px;z-index:5;flex-wrap:nowrap}
-#hud-tools button{position:static;display:inline-flex;align-items:center;justify-content:center;white-space:nowrap;flex:0 0 auto;line-height:1.2;min-height:30px;margin:0;vertical-align:middle}
-#hud-tools #reset{position:static;top:auto;right:auto}
+#hud-tools{position:absolute;right:12px;top:10px;display:flex;align-items:center;justify-content:flex-end;gap:7px;z-index:5;flex-wrap:nowrap}
+.hud-control{position:static;display:inline-flex;align-items:center;justify-content:center;gap:7px;min-width:36px;min-height:34px;padding:0 11px;margin:0;border:1px solid var(--line);border-radius:11px;background:var(--panel);color:var(--muted);font:700 11px/1 system-ui,-apple-system,"Segoe UI",sans-serif;white-space:nowrap;cursor:pointer;transition:background .16s,border-color .16s,color .16s,transform .16s}
+.hud-control:hover{border-color:var(--accent);color:var(--text);background:color-mix(in srgb,var(--panel) 78%,var(--accent) 22%)}
+.hud-control:active{transform:scale(.96)}
+.hud-control:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.hud-control svg{display:block;width:15px;height:15px;flex:0 0 15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.hud-control[aria-pressed="true"]{color:var(--accent);border-color:color-mix(in srgb,var(--accent) 55%,var(--line))}
+.hud-control .button-label{font:inherit}
 #hud{padding-left:12px;padding-right:12px}
 #hud h1{padding-inline:120px}
 
@@ -58,8 +63,10 @@ body{background:radial-gradient(ellipse at 50% 38%,var(--bg2),var(--bg1) 72%);co
   .up b{font-size:13px}.up small{font-size:11px}
   #hud{padding-top:13px}
   #hud h1{padding-inline:0;padding-top:31px;font-size:12px}
-  #hud-tools{top:8px;right:8px;left:8px;justify-content:flex-end}
-  #reset,#sound{font-size:11px;padding:6px 9px}
+  #hud-tools{top:8px;right:8px;left:8px;justify-content:center;gap:7px}
+  .hud-control{width:36px;height:34px;min-height:34px;padding:0;gap:0;border-radius:10px}
+  .hud-control .button-label{display:none}
+  .hud-control svg{width:16px;height:16px;flex-basis:16px}
   #score{font-size:clamp(40px,13vw,68px)}
   #rates{font-size:12px;gap:13px}
 }
@@ -100,7 +107,20 @@ body{background:radial-gradient(ellipse at 50% 38%,var(--bg2),var(--bg1) 72%);co
   <div id="rates"><span>✦ Toque <b id="rc">1</b></span><span>◷ / segundo <b id="rs">0</b></span></div>
   <div id="progress-wrap"><div id="progress"></div></div>
   <div id="combo"></div>
-  <div id="hud-tools"><button id="sound" title="Ativar ou desativar efeitos sonoros">◈ Efeitos: off</button><button id="music" title="Ativar ou desativar música ambiente">♫ Música: off</button><button id="reset">Reiniciar</button></div>
+  <div id="hud-tools">
+    <button id="sound" class="hud-control" type="button" title="Ativar ou desativar efeitos sonoros" aria-label="Ativar efeitos sonoros" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
+      <span class="button-label">Efeitos: off</span>
+    </button>
+    <button id="music" class="hud-control" type="button" title="Ativar ou desativar música ambiente" aria-label="Ativar música ambiente" aria-pressed="false">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
+      <span class="button-label">Música: off</span>
+    </button>
+    <button id="reset" class="hud-control" type="button" title="Reiniciar progresso">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>
+      <span class="button-label">Reiniciar</span>
+    </button>
+  </div>
 </div>
 <div id="stage"><canvas id="cv"></canvas><div id="toast"></div></div>
 <div id="shop"></div>
@@ -230,11 +250,11 @@ function visuals(){const h=(.52+.07*S.lv[3])%1;mat.color.setHSL(h,.85,.56);mat.e
 /* salvar / reiniciar */
 function save(){try{localStorage.setItem('cristal3d',JSON.stringify(S))}catch(e){}}
 setInterval(save,5000);addEventListener('visibilitychange',save);
-const rb=$('#reset');let armed=0;
-rb.onclick=()=>{if(!armed){armed=1;rb.textContent='Confirmar?';setTimeout(()=>{armed=0;rb.textContent='Reiniciar'},3000)}
- else{S={score:0,total:0,lv:[0,0,0,0]};combo=0;eraIndex=0;armed=0;rb.textContent='Reiniciar';visuals();save();updShop();updateEra();toast('Uma nova jornada começa...')}}; 
-$('#sound').onclick=()=>{soundOn=!soundOn;$('#sound').textContent=soundOn?'◈ Efeitos: on':'◈ Efeitos: off';tone(720)};
-$('#music').onclick=()=>{musicOn=!musicOn;if(musicOn)startMusic();else stopMusic();$('#music').textContent=musicOn?'♫ Música: on':'♫ Música: off'};
+const rb=$('#reset'),resetLabel=rb.querySelector('.button-label');let armed=0;
+rb.onclick=()=>{if(!armed){armed=1;resetLabel.textContent='Confirmar?';rb.title='Clique novamente para confirmar';setTimeout(()=>{armed=0;resetLabel.textContent='Reiniciar';rb.title='Reiniciar progresso'},3000)}
+ else{S={score:0,total:0,lv:[0,0,0,0]};combo=0;eraIndex=0;armed=0;resetLabel.textContent='Reiniciar';rb.title='Reiniciar progresso';visuals();save();updShop();updateEra();toast('Uma nova jornada começa...')}};
+$('#sound').onclick=()=>{soundOn=!soundOn;$('#sound .button-label').textContent=soundOn?'Efeitos: on':'Efeitos: off';$('#sound').setAttribute('aria-pressed',String(soundOn));$('#sound').setAttribute('aria-label',soundOn?'Desativar efeitos sonoros':'Ativar efeitos sonoros');tone(720)};
+$('#music').onclick=()=>{musicOn=!musicOn;if(musicOn)startMusic();else stopMusic();$('#music .button-label').textContent=musicOn?'Música: on':'Música: off';$('#music').setAttribute('aria-pressed',String(musicOn));$('#music').setAttribute('aria-label',musicOn?'Desativar música ambiente':'Ativar música ambiente')};
 
 /* loop */
 const clock=new THREE.Clock(),hs=$('#score');let acc=0;
