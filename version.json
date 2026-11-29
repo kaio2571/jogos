@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.43",
+  "version": "2026.11.29.44",
   "updatedAt": "2026-11-29",
-  "reason": "optional-host-performance-diagnostics"
+  "reason": "dino-seeded-world-rng"
 }
