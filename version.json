@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.40",
+  "version": "2026.11.29.41",
   "updatedAt": "2026-11-29",
-  "reason": "acknowledged-input-retry-and-bounded-simulation-delta"
+  "reason": "fix-duplicate-render-loop-lexical-declaration"
 }
