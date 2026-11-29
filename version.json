@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.34",
+  "version": "2026.11.29.35",
   "updatedAt": "2026-11-29",
-  "reason": "separate-host-authoritative-simulation-from-local-rendering"
+  "reason": "full-game-audit-fixes-simulation-timing-and-shared-geometry-lifecycle"
 }
