@@ -152,6 +152,10 @@ body{min-height:100%;min-height:100dvh}
 @media(max-width:700px),(pointer:coarse){.library-link{top:calc(max(9px,env(safe-area-inset-top)) + 52px);left:10px;min-height:34px;padding:7px 10px;font-size:11px}}
 
 /* ---------- sistema visual unificado: menus e multiplayer ---------- */
+#go{margin-bottom:8px}
+#menu-actions{gap:9px}
+@media(max-height:540px) and (orientation:landscape){#go{margin-bottom:5px}}
+
 :root{
   --ui-radius:12px;
   --ui-border:color-mix(in srgb,var(--fg) 22%,transparent);
@@ -957,8 +961,6 @@ function tick(){
   const sw=state==='run'?Math.sin(phase)*.9:0;legs[0].rotation.x=sw;legs[1].rotation.x=-sw;
   dm.position.y=state==='run'?Math.abs(Math.sin(phase))*.05:0;
   rivalDino.children[0].scale.set(.68,(enemy&&enemy.slide>0)?.38:.68,.68);
-  const asp=cam.aspect;const mobilePortrait=asp<.85;const bz=mobilePortrait?8.5+(1-asp)*3:8.5;const by=mobilePortrait?5+(1-asp)*1.8:5;
-  cam.fov=mobilePortrait?Math.min(88,2*Math.atan(Math.tan(60*Math.PI/360)*(1/Math.max(.45,asp)))*180/Math.PI):60;cam.updateProjectionMatrix();cam.position.set(center*.35+(Math.random()-.5)*shake*.4,by+(Math.random()-.5)*shake*.4,bz);cam.lookAt(center*.25,1.2,-9);
  }else{
   rivalDino.visible=false;rivalShadow.visible=false;
   const air=py>.001,sl=slideT>0&&!air;
