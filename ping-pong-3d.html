@@ -157,6 +157,7 @@
         <button data-level="hard">DIFÍCIL</button>
       </div>
       <button class="primary-btn" id="startBtn">Começar partida</button>
+      <button class="secondary-btn" id="libraryMenuBtn">← Voltar à biblioteca</button>
       <div class="dialog-foot">WASD / SETAS · ESPAÇO PARA GOLPE FORTE · TOQUE NO CELULAR</div>
     </div>
   </div>
@@ -167,6 +168,7 @@
       <p>Respire. A partida continua exatamente de onde parou.</p>
       <button class="primary-btn" id="resumeBtn">Continuar</button>
       <button class="secondary-btn" id="restartBtn">Recomeçar partida</button>
+      <button class="secondary-btn" id="libraryPauseBtn">← Voltar à biblioteca</button>
     </div>
   </div>
   <div class="overlay hidden" id="endOverlay">
@@ -176,6 +178,7 @@
       <p id="endText">Boa partida!</p>
       <button class="primary-btn" id="againBtn">Jogar novamente</button>
       <button class="secondary-btn" id="menuBtn">Voltar ao menu</button>
+      <button class="secondary-btn" id="libraryEndBtn">← Voltar à biblioteca</button>
     </div>
   </div>
   <div id="error"><div><h2>Não foi possível iniciar o 3D.</h2><p>Verifique sua conexão para carregar o motor gráfico e tente abrir este arquivo novamente em um navegador com WebGL habilitado.</p></div></div>
@@ -912,7 +915,14 @@
     if(renderer) renderer.render(scene,camera);
   }
 
+  function returnToLibrary() {
+    window.location.assign(new URL('./index.html', window.location.href).href);
+  }
+
   // UI bindings.
+  document.getElementById('libraryMenuBtn').addEventListener('click',returnToLibrary);
+  document.getElementById('libraryPauseBtn').addEventListener('click',returnToLibrary);
+  document.getElementById('libraryEndBtn').addEventListener('click',returnToLibrary);
   document.getElementById('startBtn').addEventListener('click',startMatch);
   document.getElementById('againBtn').addEventListener('click',startMatch);
   document.getElementById('restartBtn').addEventListener('click',startMatch);
