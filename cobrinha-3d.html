@@ -854,7 +854,7 @@ function pause(){
   }else if(state==='paused')resume();
 }
 function die(dead){
-  state='over';shake=.5;beep(140,.35);
+  state='over';updateImmersiveUi();shake=.5;beep(140,.35);
   dead.forEach(p=>{p.headMat.color.set(0xfb7185);boom(p.snake[0].x,p.snake[0].z,0xfb7185)});
   if(mode===1){
     const s=P[0].score;
