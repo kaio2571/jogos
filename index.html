@@ -137,6 +137,72 @@
 
   <footer class="wrap">Feito para jogar. © <span id="year"></span> Kaio Games.</footer>
 
+
+<script>
+(() => {
+  const APP_VERSION = "2026.11.29.3";
+  const appRoot = new URL("./", window.location.href);
+  let checking = false;
+  let redirecting = false;
+
+  async function checkForUpdates() {
+    if (checking || redirecting || document.visibilityState === "hidden") return;
+    checking = true;
+    try {
+      const url = new URL("version.json", appRoot);
+      url.searchParams.set("check", String(Date.now()));
+      const response = await fetch(url.href, {
+        cache: "no-store",
+        credentials: "same-origin"
+      });
+      if (!response.ok) return;
+
+      const published = await response.json();
+      if (!published.version || published.version === APP_VERSION) return;
+
+      const canRefresh = typeof window.KAIO_CAN_REFRESH !== "function"
+        || window.KAIO_CAN_REFRESH();
+      if (!canRefresh) return;
+
+      const guardKey = "kaio-games-reloaded:" + published.version;
+      try {
+        if (sessionStorage.getItem(guardKey)) return;
+        sessionStorage.setItem(guardKey, "1");
+      } catch (_) {}
+
+      redirecting = true;
+      const destination = new URL(window.location.href);
+      destination.searchParams.set("v", published.version);
+      window.location.replace(destination.href);
+    } catch (_) {
+      // Uma falha temporária de rede não interrompe o jogo.
+    } finally {
+      checking = false;
+    }
+  }
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register(new URL("sw.js", appRoot).href, {
+      scope: appRoot.pathname,
+      updateViaCache: "none"
+    }).then(registration => {
+      registration.update().catch(() => {});
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) registration.update().catch(() => {});
+      });
+    }).catch(() => {});
+  }
+
+  window.KAIO_CHECK_FOR_UPDATES = checkForUpdates;
+  checkForUpdates();
+  window.setInterval(checkForUpdates, 30000);
+  window.addEventListener("pageshow", checkForUpdates);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) checkForUpdates();
+  });
+})();
+</script>
+
   <script>
     /*
       COMO ADICIONAR UM JOGO:
@@ -197,7 +263,7 @@
 
         const link = document.createElement("a");
         link.className = "play";
-        link.href = game.file;
+        link.href = game.file + "?v=" + encodeURIComponent(APP_VERSION);
         link.textContent = "Jogar agora →";
         link.setAttribute("aria-label", "Jogar " + game.title);
 
