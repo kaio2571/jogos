@@ -68,6 +68,7 @@
     .search:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,156,255,.12); }
     .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 18px; padding-bottom: 70px; }
     .game {
+      display: flex; flex-direction: column;
       overflow: hidden; border: 1px solid var(--line); border-radius: 18px;
       background: linear-gradient(160deg, rgba(20,31,53,.96), rgba(13,20,35,.96));
       transition: transform .2s ease, border-color .2s ease, background .2s ease;
@@ -79,12 +80,12 @@
       font-size: 58px;
     }
     .cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(9,13,24,.25), transparent 65%); }
-    .game-body { padding: 18px; }
+    .game-body { padding: 18px; display: flex; flex: 1; flex-direction: column; }
     .game h3 { margin: 0 0 8px; font-size: 18px; }
-    .game p { min-height: 42px; margin: 0 0 17px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .game p { min-height: 42px; flex: 1; margin: 0 0 17px; color: var(--muted); font-size: 13px; line-height: 1.6; }
     .play {
       display: flex; justify-content: center; align-items: center; gap: 8px;
-      width: 100%; padding: 11px 14px; border-radius: 11px;
+      width: 100%; min-height: 42px; flex-shrink: 0; margin-top: auto; padding: 11px 14px; border-radius: 11px;
       background: linear-gradient(90deg, #7798ff, #a58af3); color: #091020;
       font-weight: 800; font-size: 13px;
     }
@@ -140,7 +141,7 @@
 
 <script>
 (() => {
-  const APP_VERSION = "2026.11.29.20";
+  const APP_VERSION = "2026.11.29.22";
   window.KAIO_APP_VERSION = APP_VERSION;
   const appRoot = new URL("./", window.location.href);
   let checking = false;
