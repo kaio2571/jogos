@@ -973,12 +973,11 @@ let slowFrameEMA=16.7;
 function tick(){
  requestAnimationFrame(tick);
  const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
- /* A simulação autoritativa do anfitrião roda no máximo a 60 Hz.
-    A renderização continua no ritmo do requestAnimationFrame, sem alterar
-    as regras de colisão, coleta, sobrevivência ou vitória. */
- simAccumulator=Math.min(.25,simAccumulator+Math.min(rawDt,.1));
- let simDt=0;
- if(simAccumulator>=SIM_STEP){simDt=Math.min(simAccumulator,.05);simAccumulator-=simDt;}
+ /* Limita o delta autoritativo para evitar saltos grandes após frames lentos.
+    O excedente é descartado: acumular atraso indefinidamente faria a partida
+    ficar permanentemente atrás do relógio em dispositivos com FPS baixo. */
+ simAccumulator=0;
+ const simDt=Math.min(rawDt,.05);
  slowFrameEMA=slowFrameEMA*.92+rawDt*1000*.08;
  if(isTouchDevice&&slowFrameEMA>29&&renderScale>.72){renderScale=Math.max(.72,renderScale-.08);R.setPixelRatio(renderScale);}
  else if(isTouchDevice&&slowFrameEMA<19&&renderScale<1){renderScale=Math.min(1,renderScale+.02);R.setPixelRatio(renderScale);}
