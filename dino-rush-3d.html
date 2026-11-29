@@ -968,7 +968,7 @@ document.addEventListener('visibilitychange',()=>{
 
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();let lastHud='',lastCameraFov=-1;
-const SIM_STEP=1/60;let simAccumulator=0;
+let slowFrameEMA=16.7;
 let slowFrameEMA=16.7;
 function tick(){
  requestAnimationFrame(tick);
@@ -976,7 +976,6 @@ function tick(){
  /* Limita o delta autoritativo para evitar saltos grandes após frames lentos.
     O excedente é descartado: acumular atraso indefinidamente faria a partida
     ficar permanentemente atrás do relógio em dispositivos com FPS baixo. */
- simAccumulator=0;
  const simDt=Math.min(rawDt,.05);
  slowFrameEMA=slowFrameEMA*.92+rawDt*1000*.08;
  if(isTouchDevice&&slowFrameEMA>29&&renderScale>.72){renderScale=Math.max(.72,renderScale-.08);R.setPixelRatio(renderScale);}
