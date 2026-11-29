@@ -42,7 +42,7 @@ canvas{display:block;width:100%;height:100%}
 .key{display:inline-block;padding:2px 6px;margin:1px;border:1px solid rgba(143,160,196,.35);border-radius:5px;color:var(--fg);font-size:11px;font-weight:700}
 @media(max-width:420px){.help-grid{grid-template-columns:1fr}.menu-actions{grid-template-columns:1fr}}
 #pad{position:absolute;right:12px;bottom:34px;display:none;grid-template:repeat(3,54px)/repeat(3,54px);gap:6px}
-#pad button{border:1px solid rgba(94,234,212,.3);border-radius:14px;background:var(--panel);color:var(--accent);font-size:20px}
+#pad button{border:1px solid rgba(94,234,212,.3);border-radius:14px;background:var(--panel);color:var(--accent);font-size:20px;touch-action:none;user-select:none;-webkit-user-select:none}
 @media (pointer:coarse){.m1 #pad,.net-host #pad,.net-guest #pad{display:grid}#hint{display:none}}
 #netActions{display:flex;flex-direction:column;gap:12px}
 #netStatus{margin:0 auto 4px;max-width:350px;color:var(--muted);font-size:13px;line-height:1.5}
@@ -141,9 +141,10 @@ const N=20,H=N/2,$=id=>document.getElementById(id),wrap=$('app');
 const W=c=>c-H+.5;
 
 // ---------- cena ----------
-const renderer=new THREE.WebGLRenderer({antialias:true});
-renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));
-renderer.shadowMap.enabled=true;
+const isMobileRenderer=(window.matchMedia&&window.matchMedia('(pointer: coarse)').matches)||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+const renderer=new THREE.WebGLRenderer({antialias:!isMobileRenderer,powerPreference:'high-performance'});
+renderer.setPixelRatio(Math.min(devicePixelRatio||1,isMobileRenderer?1.25:2));
+renderer.shadowMap.enabled=!isMobileRenderer;
 wrap.insertBefore(renderer.domElement,wrap.firstChild);
 const scene=new THREE.Scene();
 scene.background=new THREE.Color(0x0b1020);
@@ -151,7 +152,7 @@ scene.fog=new THREE.Fog(0x0b1020,30,75);
 const cam=new THREE.PerspectiveCamera(50,1,.1,200);
 scene.add(new THREE.HemisphereLight(0xbcd7ff,0x1a2040,.95));
 const sun=new THREE.DirectionalLight(0xffffff,.9);
-sun.position.set(8,18,6);sun.castShadow=true;sun.shadow.mapSize.set(1024,1024);
+sun.position.set(8,18,6);sun.castShadow=renderer.shadowMap.enabled;sun.shadow.mapSize.set(isMobileRenderer?512:1024,isMobileRenderer?512:1024);
 const sc=sun.shadow.camera;sc.left=-14;sc.right=14;sc.top=14;sc.bottom=-14;sc.near=1;sc.far=50;
 scene.add(sun);
 
@@ -419,8 +420,6 @@ function setupNetConnection(connection){
       clearTimeout(netRoomTimer);netRoomTimer=null;
       netStatus('Jogador conectado. Boa partida!');
       begin(2);
-      clearInterval(netSendTimer);
-      netSendTimer=setInterval(sendNetSnapshot,100);
       sendNetSnapshot();
     }else{
       netStatus('Conectado! A partida vai começar...');
@@ -447,6 +446,10 @@ function setupNetConnection(connection){
 }
 function sendNetSnapshot(){
   if(netRole!=='host'||!netChannel||!netChannel.open)return;
+  // Complete state snapshots supersede older queued snapshots. Never build a backlog.
+  const queuedMessages=Number(netChannel.bufferSize)||0;
+  const queuedBytes=netChannel.dataChannel?Number(netChannel.dataChannel.bufferedAmount)||0:0;
+  if(queuedMessages>2||queuedBytes>48*1024)return;
   const snapshot={
     kind:'state',state,speed,food,
     title:$('t').textContent,message:$('m').textContent,
@@ -459,7 +462,9 @@ function sendNetSnapshot(){
   try{netChannel.send(snapshot)}catch(e){}
 }
 function applyNetSnapshot(snapshot){
-  mode=2;act=[P[0],P[1]];updateWrapClass();
+  if(!snapshot||!Array.isArray(snapshot.players)||snapshot.players.length!==2)return;
+  if(!snapshot.players.every(player=>player&&Array.isArray(player.snake)&&player.snake.length>0&&player.dir))return;
+  mode=2;act=[P[0],P[1]];
   snapshot.players.forEach((source,index)=>{
     const player=P[index];
     const old=player.snake.length?player.snake:source.snake;
@@ -499,12 +504,17 @@ function leaveNet(){
 function begin(m){
   if(m!==mode)P.forEach(p=>p.wins=0);
   mode=m;reset();state='play';$('ov').classList.add('off');
+  if(netRole==='host')sendNetSnapshot();
 }
-function resume(){state='play';$('ov').classList.add('off')}
+function resume(){
+  state='play';$('ov').classList.add('off');
+  if(netRole==='host')sendNetSnapshot();
+}
 function pause(){
   if(state==='play'){
     state='paused';
     showOverlay('Jogo pausado','As cobras estão esperando. Continue quando estiver pronto.','pauseActions');
+    if(netRole==='host')sendNetSnapshot();
   }else if(state==='paused')resume();
 }
 function die(dead){
@@ -647,9 +657,13 @@ function loop(now){
   const dt=Math.min((now-last)/1000,.05);last=now;time+=dt;
   if(state==='play'&&netRole!=='guest'){
     acc+=dt*1000;
-    while(acc>=speed&&state==='play'){acc-=speed;step()}
+    while(acc>=speed&&state==='play'){
+      acc-=speed;
+      step();
+      if(netRole==='host')sendNetSnapshot();
+    }
   }
-  if(netRole==='guest'&&state==='play')netRenderT=Math.min(1,netRenderT+dt*12);
+  if(netRole==='guest'&&state==='play')netRenderT=Math.min(1,netRenderT+dt*1000/Math.max(speed,70));
   const t=netRole==='guest'?netRenderT:(state==='over'?1:Math.min(acc/speed,1));
   let hx=0,hz=0;
   act.forEach(p=>{
