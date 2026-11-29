@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.36",
+  "version": "2026.11.29.37",
   "updatedAt": "2026-11-29",
-  "reason": "multiplayer-timestamped-snapshot-interpolation"
+  "reason": "fix-guest-runtime-reference-and-scenery-sync"
 }
