@@ -46,13 +46,13 @@ canvas{display:block;width:100%;height:100%}
 @media (pointer:coarse){.m1 #pad,.net-host #pad,.net-guest #pad{display:grid}#hint{display:none}}
 #netActions{display:flex;flex-direction:column;gap:12px}
 #netStatus{margin:0 auto 4px;max-width:350px;color:var(--muted);font-size:13px;line-height:1.5}
-#netQrBox{padding:12px;border-radius:16px;background:#fff;align-self:center;max-width:100%}
-#netQrOutput{display:flex;justify-content:center;align-items:center;min-width:240px;min-height:240px}
-#netQrCaption{display:block;margin-top:8px;color:#19233a;font-size:12px;font-weight:700}
-#netReader{width:100%;max-width:320px;align-self:center;overflow:hidden;border-radius:14px;background:#050914}
+#netHostPanel,#netJoinPanel{display:grid;gap:12px;justify-items:center}
+.net-pin{font-size:clamp(52px,16vw,76px);font-weight:900;letter-spacing:.22em;padding:10px 0 4px;color:var(--accent);font-variant-numeric:tabular-nums;text-shadow:0 0 28px rgba(94,234,212,.18)}
+.net-help{margin:0 auto;max-width:300px;color:var(--muted);font-size:13px;line-height:1.5;text-align:center}
+#netPinInput{width:180px;text-align:center;letter-spacing:.35em;font-size:32px;font-weight:850;font-variant-numeric:tabular-nums;border:1px solid rgba(94,234,212,.45);border-radius:14px;background:rgba(0,0,0,.25);color:var(--fg);padding:10px}
+#netPinInput:focus{outline:2px solid var(--accent);outline-offset:3px}
 #netExitBtn{display:none;position:absolute;z-index:2;top:58px;left:50%;transform:translateX(-50%);padding:7px 12px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(11,16,32,.82);color:var(--fg);font:700 11px system-ui;cursor:pointer;touch-action:manipulation}
 .net-host #netExitBtn,.net-guest #netExitBtn{display:block}
-#netManualInput{width:100%;min-height:76px;resize:vertical;border:1px solid rgba(143,160,196,.3);border-radius:12px;padding:10px;background:rgba(0,0,0,.22);color:var(--fg);font:11px ui-monospace,monospace;user-select:text;-webkit-user-select:text}
 </style>
 </head>
 <body>
@@ -105,21 +105,23 @@ canvas{display:block;width:100%;height:100%}
         <button id="homeOverBtn" class="alt">Menu principal</button>
       </div>
       <div id="netActions" hidden>
-        <p id="netStatus">Conecte dois celulares à mesma rede Wi-Fi para jogar juntos.</p>
-        <div id="netQrBox" hidden>
-          <div id="netQrOutput"></div>
-          <span id="netQrCaption">Escaneie este QR Code no outro celular.</span>
-        </div>
-        <div id="netReader" hidden></div>
-        <textarea id="netManualInput" placeholder="Alternativa: cole aqui o código recebido por outro aparelho..." aria-label="Código de conexão" hidden></textarea>
-        <button id="netCopyBtn" class="alt" hidden>Copiar código de conexão</button>
+        <p id="netStatus">Jogue com outra pessoa conectada à mesma rede Wi-Fi.</p>
         <div id="netInitialButtons" class="menu-actions">
           <button id="netCreateBtn">Criar partida</button>
-          <button id="netJoinBtn" class="gold">Entrar em partida</button>
+          <button id="netJoinBtn" class="gold">Entrar com código</button>
         </div>
-        <div id="netFlowButtons" class="menu-actions" hidden>
-          <button id="netScanBtn">Escanear QR Code</button>
-          <button id="netApplyBtn" class="alt">Usar código colado</button>
+        <div id="netHostPanel" hidden>
+          <div class="net-pin" id="netRoomCode">---</div>
+          <p class="net-help">Compartilhe estes três números com a outra pessoa.</p>
+          <p id="netHostStatus">Aguardando o outro jogador entrar...</p>
+          <button id="netCancelHost" class="alt">Cancelar sala</button>
+        </div>
+        <div id="netJoinPanel" hidden>
+          <label class="net-help" for="netPinInput">Digite o código de três números</label>
+          <input id="netPinInput" type="text" inputmode="numeric" autocomplete="one-time-code"
+                 maxlength="3" pattern="[0-9]{3}" placeholder="000" aria-label="Código de três números">
+          <button id="netConnectBtn">Conectar</button>
+          <button id="netCancelJoin" class="alt">Voltar</button>
         </div>
         <button id="netBackBtn" class="alt">Voltar ao menu</button>
       </div>
@@ -132,8 +134,7 @@ canvas{display:block;width:100%;height:100%}
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html5-qrcode/2.3.8/html5-qrcode.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
 <script>
 (()=>{
 const N=20,H=N/2,$=id=>document.getElementById(id),wrap=$('app');
@@ -209,7 +210,7 @@ function boom(x,z,color){
 
 // ---------- estado ----------
 let mode=2,act=[],food,speed,acc,state='ready',fs=1,shake=0,camMode=0;
-let netRole=null,netPeer=null,netChannel=null,netScanner=null,netSendTimer=null,netRenderT=1;
+let netRole=null,netPeer=null,netChannel=null,netSendTimer=null,netRenderT=1,netRoomCode='',netRoomTimer=null,netConnectTimer=null;
 let best=0;try{best=+localStorage.getItem('cobrinha3d-best')||0}catch(e){}
 
 let ac;
@@ -269,202 +270,180 @@ function showHelp(){
   showOverlay('Como jogar','Aprenda os controles e o objetivo da partida.','helpActions');
 }
 
-function netStatus(message){$('netStatus').textContent=message}
-function showNetMenu(){
-  showOverlay('Multiplayer pela rede Wi-Fi','Conecte os dois celulares à mesma rede. O pareamento será feito por QR Code, sem servidor de jogo.','netActions');
-  $('netInitialButtons').hidden=false;$('netFlowButtons').hidden=true;
-  $('netQrBox').hidden=true;$('netReader').hidden=true;$('netManualInput').hidden=true;$('netCopyBtn').hidden=true;
-  $('netManualInput').value='';netStatus('Escolha criar uma partida ou entrar em uma sala existente.');
+const NET_PEER_PREFIX='kaio-kbg-snake-';
+function netStatus(message){
+  $('netStatus').textContent=message;
+  $('netHostStatus').textContent=message;
 }
-function waitForIce(pc,timeout=12000){
-  if(pc.iceGatheringState==='complete')return Promise.resolve();
-  return new Promise(resolve=>{
-    let done=false;
-    const finish=()=>{if(done)return;done=true;clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);resolve()};
-    const check=()=>{if(pc.iceGatheringState==='complete')finish()};
-    const timer=setTimeout(finish,timeout);
-    pc.addEventListener('icegatheringstatechange',check);
+function showNetMenu(){
+  showOverlay('Multiplayer pela rede Wi-Fi','Crie uma sala ou entre usando o código de três números.','netActions');
+  $('netInitialButtons').hidden=false;
+  $('netHostPanel').hidden=true;
+  $('netJoinPanel').hidden=true;
+  $('netPinInput').value='';
+  netStatus('Os dois celulares devem estar conectados à mesma rede Wi-Fi.');
+}
+function randomRoomCode(){
+  const values=new Uint32Array(1);
+  if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(values);
+  else values[0]=Math.floor(Math.random()*0xffffffff);
+  return String(values[0]%1000).padStart(3,'0');
+}
+function friendlyPeerError(error){
+  const type=error&&error.type||'';
+  if(type==='peer-unavailable')return 'Não encontramos uma sala com esse código. Confira os três números e tente novamente.';
+  if(type==='unavailable-id')return 'Este código já está em uso. Vamos escolher outro.';
+  if(type==='browser-incompatible')return 'Este navegador não oferece suporte ao multiplayer. Atualize o navegador e tente novamente.';
+  if(type==='network'||type==='server-error'||type==='socket-error'||type==='socket-closed')return 'Não foi possível acessar o serviço de conexão. Confira a internet e tente novamente.';
+  if(type==='webrtc')return 'Os celulares não conseguiram estabelecer uma conexão direta. Confira a rede Wi-Fi.';
+  return 'Não foi possível conectar. Confira a rede e tente novamente.';
+}
+function openRoomPeer(peerId){
+  return new Promise((resolve,reject)=>{
+    let settled=false,peer;
+    const timer=setTimeout(()=>{
+      if(settled)return;
+      settled=true;
+      try{peer&&peer.destroy()}catch(e){}
+      reject(new Error('timeout'));
+    },12000);
+    try{peer=new Peer(peerId,{debug:0})}
+    catch(error){clearTimeout(timer);reject(error);return}
+    peer.on('open',()=>{
+      if(settled)return;
+      settled=true;clearTimeout(timer);resolve(peer);
+    });
+    peer.on('error',error=>{
+      if(settled){handlePeerError(error);return}
+      settled=true;clearTimeout(timer);
+      try{peer.destroy()}catch(e){}
+      reject(error);
+    });
   });
 }
-function bytesToBase64Url(bytes){
-  let binary='';
-  for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
-  return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+function handlePeerError(error){
+  if(!netRole)return;
+  if(netRole==='guest'&&error&&error.type==='peer-unavailable'){
+    clearTimeout(netConnectTimer);netConnectTimer=null;
+    netStatus(friendlyPeerError(error));
+    $('netJoinPanel').hidden=false;
+    $('netHostPanel').hidden=true;
+    $('netInitialButtons').hidden=true;
+    return;
+  }
+  if(error&&error.type==='unavailable-id')return;
+  netStatus(friendlyPeerError(error));
 }
-function base64UrlToBytes(value){
-  const base=value.replace(/-/g,'+').replace(/_/g,'/');
-  const binary=atob(base+'='.repeat((4-base.length%4)%4));
-  const bytes=new Uint8Array(binary.length);
-  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
-  return bytes;
-}
-async function packNetDescription(description){
-  const raw=new TextEncoder().encode(JSON.stringify({type:description.type,sdp:description.sdp}));
-  let bytes=raw,kind='R';
-  if('CompressionStream' in window){
+async function createNetRoom(){
+  if(!window.Peer){netStatus('O multiplayer não carregou. Atualize a página e tente novamente.');return}
+  leaveNet();
+  netRole='host';mode=2;updateWrapClass();state='menu';
+  $('netInitialButtons').hidden=true;
+  $('netHostPanel').hidden=false;
+  $('netJoinPanel').hidden=true;
+  netStatus('Preparando sua sala...');
+  let connectedPeer=null,chosenCode='';
+  for(let attempt=0;attempt<18;attempt++){
+    const candidate=randomRoomCode();
     try{
-      const stream=new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
-      bytes=new Uint8Array(await new Response(stream).arrayBuffer());kind='G';
-    }catch(e){}
-  }
-  return 'KBG1.'+kind+'.'+bytesToBase64Url(bytes);
-}
-async function unpackNetDescription(code){
-  const parts=String(code).trim().split('.');
-  if(parts.length!==3||parts[0]!=='KBG1')throw new Error('Código inválido. Peça ao outro jogador para gerar um novo QR Code.');
-  let bytes=base64UrlToBytes(parts[2]);
-  if(parts[1]==='G'){
-    if(!('DecompressionStream' in window))throw new Error('Este navegador não consegue abrir o convite compactado. Atualize o navegador ou use outro aparelho.');
-    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
-    bytes=new Uint8Array(await new Response(stream).arrayBuffer());
-  }else if(parts[1]!=='R')throw new Error('Versão de convite não reconhecida.');
-  const data=JSON.parse(new TextDecoder().decode(bytes));
-  if(!data.sdp||!['offer','answer'].includes(data.type))throw new Error('O convite não contém uma oferta ou resposta WebRTC válida.');
-  return data;
-}
-function displayNetQr(code,caption){
-  $('netQrOutput').replaceChildren();
-  $('netQrBox').hidden=false;
-  $('netQrCaption').textContent=caption;
-  $('netManualInput').hidden=false;
-  $('netManualInput').value=code;
-  $('netCopyBtn').hidden=false;
-  if(!window.QRCode)throw new Error('A biblioteca de QR Code não carregou. O código de conexão está disponível no campo para copiar manualmente.');
-  try{
-    new QRCode($('netQrOutput'),{text:code,width:240,height:240,colorDark:'#101827',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.L});
-  }catch(error){
-    $('netQrBox').hidden=true;
-    throw new Error('O convite ficou grande demais para um QR Code. Use copiar/colar o código manualmente.');
-  }
-}
-async function stopNetScanner(){
-  if(!netScanner)return;
-  const scanner=netScanner;netScanner=null;
-  try{await scanner.stop()}catch(e){}
-  try{scanner.clear()}catch(e){}
-  $('netReader').hidden=true;
-}
-async function startNetScanner(){
-  if(!window.Html5Qrcode){
-    netStatus('Leitor de QR indisponível neste navegador. Cole o código recebido no campo abaixo.');
-    $('netManualInput').hidden=false;return;
-  }
-  $('netReader').hidden=false;
-  $('netManualInput').hidden=false;
-  try{
-    await new Promise(resolve=>requestAnimationFrame(resolve));
-    const scanner=new Html5Qrcode('netReader');
-    netScanner=scanner;
-    let consumed=false;
-    await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:220,height:220}},
-      async decoded=>{
-        if(consumed)return;consumed=true;
-        await stopNetScanner();
-        $('netManualInput').value=decoded;
-        try{await processNetSignal(decoded)}catch(error){netStatus(error.message||String(error))}
-      },()=>{});
-  }catch(error){
-    await stopNetScanner();
-    netStatus('Não foi possível abrir a câmera. Permita o acesso à câmera ou cole o código recebido no campo abaixo.');
-    $('netManualInput').hidden=false;
-  }
-}
-function configureNetPeer(){
-  netPeer=new RTCPeerConnection({iceServers:[]});
-  netPeer.onconnectionstatechange=()=>{
-    if(!netPeer)return;
-    if(netPeer.connectionState==='failed'){
-      netStatus('A conexão direta falhou. Verifique se os dois celulares estão na mesma Wi-Fi e se o roteador permite comunicação entre dispositivos.');
+      connectedPeer=await openRoomPeer(NET_PEER_PREFIX+candidate);
+      chosenCode=candidate;break;
+    }catch(error){
+      if(error&&error.type==='unavailable-id')continue;
+      if(error&&error.message==='timeout'){
+        netStatus('O serviço de conexão demorou para responder. Tente novamente.');
+        leaveNet();$('netInitialButtons').hidden=false;$('netHostPanel').hidden=true;return;
+      }
+      netStatus(friendlyPeerError(error));
+      leaveNet();$('netInitialButtons').hidden=false;$('netHostPanel').hidden=true;return;
     }
-  };
+  }
+  if(!connectedPeer){
+    netStatus('Não foi possível reservar uma sala agora. Tente novamente em instantes.');
+    leaveNet();$('netInitialButtons').hidden=false;$('netHostPanel').hidden=true;return;
+  }
+  netPeer=connectedPeer;netRoomCode=chosenCode;
+  $('netRoomCode').textContent=chosenCode;
+  netStatus('Sala pronta. Compartilhe o código e aguarde o outro jogador.');
+  netPeer.on('connection',connection=>{
+    if(!netRole||netRole!=='host'||netChannel){connection.close();return}
+    setupNetConnection(connection);
+  });
+  netPeer.on('error',handlePeerError);
+  clearTimeout(netRoomTimer);
+  netRoomTimer=setTimeout(()=>{
+    if(netRole==='host'&&!netChannel){
+      leaveNet();
+      showOverlay('Sala encerrada','O tempo para entrar terminou. Crie uma nova sala quando quiser jogar.','netActions');
+      $('netInitialButtons').hidden=false;$('netHostPanel').hidden=true;$('netJoinPanel').hidden=true;
+    }
+  },180000);
 }
-function setupNetChannel(channel){
-  netChannel=channel;
-  channel.onopen=()=>{
-    netStatus('Conexão estabelecida! Iniciando partida...');
+function joinNetRoom(){
+  const code=$('netPinInput').value.replace(/\D/g,'').slice(0,3);
+  $('netPinInput').value=code;
+  if(!/^\d{3}$/.test(code)){
+    netStatus('Digite os três números do código da sala.');
+    $('netPinInput').focus();return;
+  }
+  if(!window.Peer){netStatus('O multiplayer não carregou. Atualize a página e tente novamente.');return}
+  leaveNet();
+  netRole='guest';mode=2;updateWrapClass();state='connecting';
+  $('netInitialButtons').hidden=true;$('netJoinPanel').hidden=true;$('netHostPanel').hidden=false;
+  $('netRoomCode').textContent=code;
+  netStatus('Procurando a sala...');
+  try{netPeer=new Peer({debug:0})}
+  catch(error){netStatus('Não foi possível iniciar a conexão. Tente novamente.');leaveNet();return}
+  netPeer.on('error',handlePeerError);
+  netPeer.on('open',()=>{
+    if(netRole!=='guest')return;
+    const connection=netPeer.connect(NET_PEER_PREFIX+code,{reliable:true,serialization:'json'});
+    setupNetConnection(connection);
+  });
+  clearTimeout(netConnectTimer);
+  netConnectTimer=setTimeout(()=>{
+    if(netRole==='guest'&&(!netChannel||!netChannel.open)){
+      netStatus('Não encontramos a sala. Confira o código e tente novamente.');
+      leaveNet();$('netInitialButtons').hidden=true;$('netJoinPanel').hidden=false;$('netHostPanel').hidden=true;
+    }
+  },18000);
+}
+function setupNetConnection(connection){
+  netChannel=connection;
+  connection.on('open',()=>{
+    clearTimeout(netConnectTimer);netConnectTimer=null;
     if(netRole==='host'){
+      clearTimeout(netRoomTimer);netRoomTimer=null;
+      netStatus('Jogador conectado. Boa partida!');
       begin(2);
       clearInterval(netSendTimer);
       netSendTimer=setInterval(sendNetSnapshot,100);
       sendNetSnapshot();
+    }else{
+      netStatus('Conectado! A partida vai começar...');
     }
-  };
-  channel.onmessage=event=>{
-    let message;
-    try{message=JSON.parse(event.data)}catch(e){return}
+  });
+  connection.on('data',message=>{
+    if(!message||typeof message!=='object')return;
     if(netRole==='host'&&message.kind==='input'){
       const valid=(Math.abs(message.x)===1&&message.z===0)||(Math.abs(message.z)===1&&message.x===0);
       if(valid)turn(1,message.x,message.z);
     }else if(netRole==='guest'&&message.kind==='state'){
       applyNetSnapshot(message);
     }
-  };
-  channel.onclose=()=>{
+  });
+  connection.on('close',()=>{
     if(!netRole)return;
     clearInterval(netSendTimer);netSendTimer=null;
     state='paused';
-    showOverlay('Conexão encerrada','A comunicação com o outro celular foi interrompida. Volte ao menu para criar ou entrar em outra sala.','netWaitActions');
-  };
-}
-async function createNetRoom(){
-  try{
-    netRole='host';mode=2;updateWrapClass();
-    $('netInitialButtons').hidden=true;$('netFlowButtons').hidden=false;
-    $('netScanBtn').hidden=false;$('netScanBtn').textContent='Escanear resposta do jogador 2';
-    $('netApplyBtn').hidden=false;$('netManualInput').hidden=false;$('netQrBox').hidden=true;
-    netStatus('Preparando convite seguro para o outro celular...');
-    configureNetPeer();
-    setupNetChannel(netPeer.createDataChannel('cobrinha-3d',{ordered:true}));
-    const offer=await netPeer.createOffer();
-    await netPeer.setLocalDescription(offer);
-    await waitForIce(netPeer);
-    const code=await packNetDescription(netPeer.localDescription);
-    displayNetQr(code,'Convite: escaneie este QR Code no celular do jogador 2.');
-    netStatus('Mostre este QR Code ao jogador 2. Depois, escaneie o QR Code de resposta que aparecerá no celular dele.');
-  }catch(error){
-    netStatus(error.message||'Não foi possível criar a sala. Verifique o suporte a WebRTC neste navegador.');
-  }
-}
-async function joinNetRoom(){
-  try{
-    netRole='guest';mode=2;updateWrapClass();
-    $('netInitialButtons').hidden=true;$('netFlowButtons').hidden=false;
-    $('netScanBtn').hidden=false;$('netScanBtn').textContent='Escanear convite do anfitrião';
-    $('netApplyBtn').hidden=false;$('netManualInput').hidden=false;$('netQrBox').hidden=true;
-    netStatus('Aponte a câmera para o QR Code exibido pelo anfitrião.');
-    configureNetPeer();
-    netPeer.ondatachannel=event=>setupNetChannel(event.channel);
-    await startNetScanner();
-  }catch(error){
-    netStatus(error.message||'Não foi possível entrar na sala.');
-  }
-}
-async function processNetSignal(code){
-  if(!netPeer)throw new Error('Crie ou entre em uma sala antes de enviar o código.');
-  const description=await unpackNetDescription(code);
-  if(netRole==='guest'){
-    if(description.type!=='offer')throw new Error('O celular anfitrião precisa enviar um convite, não uma resposta.');
-    netStatus('Convite recebido. Preparando resposta...');
-    await netPeer.setRemoteDescription(description);
-    const answer=await netPeer.createAnswer();
-    await netPeer.setLocalDescription(answer);
-    await waitForIce(netPeer);
-    const response=await packNetDescription(netPeer.localDescription);
-    $('netFlowButtons').hidden=true;$('netReader').hidden=true;
-    displayNetQr(response,'Resposta: mostre este QR Code ao anfitrião para ele escanear.');
-    netStatus('Quase pronto! Mostre este QR Code ao anfitrião. A partida começará quando a conexão for estabelecida.');
-  }else if(netRole==='host'){
-    if(description.type!=='answer')throw new Error('O jogador 2 precisa enviar uma resposta, não outro convite.');
-    netStatus('Resposta recebida. Estabelecendo conexão direta...');
-    await stopNetScanner();
-    $('netQrBox').hidden=true;$('netFlowButtons').hidden=true;$('netManualInput').hidden=true;
-    await netPeer.setRemoteDescription(description);
-  }else{
-    throw new Error('Escolha criar uma sala ou entrar em uma sala.');
-  }
+    showOverlay('O outro jogador saiu','A conexão da partida foi encerrada. Você pode voltar ao menu e criar outra sala.','netWaitActions');
+  });
+  connection.on('error',()=>{
+    if(netRole)netStatus('A conexão foi interrompida. Tente entrar novamente na sala.');
+  });
 }
 function sendNetSnapshot(){
-  if(netRole!=='host'||!netChannel||netChannel.readyState!=='open')return;
+  if(netRole!=='host'||!netChannel||!netChannel.open)return;
   const snapshot={
     kind:'state',state,speed,food,
     title:$('t').textContent,message:$('m').textContent,
@@ -474,7 +453,7 @@ function sendNetSnapshot(){
       color:p.headMat.color.getHex()
     }))
   };
-  try{netChannel.send(JSON.stringify(snapshot))}catch(e){}
+  try{netChannel.send(snapshot)}catch(e){}
 }
 function applyNetSnapshot(snapshot){
   mode=2;act=[P[0],P[1]];updateWrapClass();
@@ -497,19 +476,20 @@ function applyNetSnapshot(snapshot){
     $('ov').classList.add('off');
   }else if(state==='paused'){
     netRenderT=1;
-    if(previousState!=='paused')showOverlay(snapshot.title||'Partida pausada',snapshot.message||'O anfitrião pausou a partida.','netWaitActions');
+    if(previousState!=='paused')showOverlay('Partida pausada','O anfitrião pausou a partida.','netWaitActions');
   }else if(state==='over'){
     netRenderT=1;
-    if(previousState!=='over')showOverlay(snapshot.title||'Fim de jogo',snapshot.message||'A rodada terminou. Aguarde o anfitrião.','netWaitActions');
+    if(previousState!=='over')showOverlay(snapshot.title||'Fim de jogo',snapshot.message||'A rodada terminou.','netWaitActions');
   }
 }
 function leaveNet(){
   clearInterval(netSendTimer);netSendTimer=null;
-  stopNetScanner();
+  clearTimeout(netRoomTimer);netRoomTimer=null;
+  clearTimeout(netConnectTimer);netConnectTimer=null;
   const channel=netChannel,peer=netPeer;
-  netRole=null;netChannel=null;netPeer=null;netRenderT=1;
+  netRole=null;netChannel=null;netPeer=null;netRoomCode='';netRenderT=1;
   try{if(channel)channel.close()}catch(e){}
-  try{if(peer)peer.close()}catch(e){}
+  try{if(peer&&!peer.destroyed)peer.destroy()}catch(e){}
   updateWrapClass();
 }
 
@@ -613,23 +593,20 @@ $('againBtn').addEventListener('click',()=>begin(mode));
 $('homeOverBtn').addEventListener('click',menu);
 $('netMenu').addEventListener('click',showNetMenu);
 $('netCreateBtn').addEventListener('click',createNetRoom);
-$('netJoinBtn').addEventListener('click',joinNetRoom);
-$('netScanBtn').addEventListener('click',startNetScanner);
-$('netCopyBtn').addEventListener('click',async()=>{
-  const value=$('netManualInput').value;
-  try{
-    await navigator.clipboard.writeText(value);
-    netStatus('Código copiado. Envie-o ao outro celular e cole no campo de conexão.');
-  }catch(error){
-    $('netManualInput').focus();$('netManualInput').select();
-    netStatus('Selecione e copie o código que está no campo.');
-  }
+$('netJoinBtn').addEventListener('click',()=>{
+  $('netInitialButtons').hidden=true;$('netHostPanel').hidden=true;$('netJoinPanel').hidden=false;
+  netStatus('Digite o código que aparece no celular do anfitrião.');
+  $('netPinInput').focus();
 });
-$('netApplyBtn').addEventListener('click',async()=>{
-  const code=$('netManualInput').value.trim();
-  if(!code){netStatus('Cole primeiro o código recebido.');return}
-  try{await processNetSignal(code)}catch(error){netStatus(error.message||String(error))}
+$('netConnectBtn').addEventListener('click',joinNetRoom);
+$('netPinInput').addEventListener('input',()=>{
+  $('netPinInput').value=$('netPinInput').value.replace(/D/g,'').slice(0,3);
 });
+$('netPinInput').addEventListener('keydown',event=>{
+  if(event.key==='Enter'){event.preventDefault();joinNetRoom()}
+});
+$('netCancelHost').addEventListener('click',()=>{leaveNet();showNetMenu()});
+$('netCancelJoin').addEventListener('click',showNetMenu);
 $('netBackBtn').addEventListener('click',()=>{leaveNet();menu()});
 $('netLeaveBtn').addEventListener('click',()=>{leaveNet();menu()});
 $('netExitBtn').addEventListener('click',()=>{leaveNet();menu()});
