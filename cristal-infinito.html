@@ -85,9 +85,14 @@ body{background:radial-gradient(ellipse at 50% 38%,var(--bg2),var(--bg1) 72%);co
 #stage:after{content:"TOQUE NO CRISTAL";position:absolute;bottom:12px;left:50%;transform:translateX(-50%);font-size:10px;letter-spacing:.2em;font-weight:800;color:var(--muted);opacity:.6;pointer-events:none;white-space:nowrap}
 
 @media (prefers-reduced-motion:reduce){.pop{animation-duration:.01s}}
+
+.library-link{position:fixed;z-index:10;top:calc(env(safe-area-inset-top,0px) + 10px);left:12px;display:inline-flex;align-items:center;justify-content:center;min-height:32px;padding:6px 11px;border:1px solid var(--line);border-radius:999px;background:var(--panel);color:var(--text);font:700 12px system-ui,sans-serif;text-decoration:none;backdrop-filter:blur(10px);-webkit-tap-highlight-color:transparent}
+.library-link:active{transform:scale(.97)}
+
 </style>
 </head>
 <body>
+<a class="library-link" href="./" aria-label="Voltar à biblioteca de jogos">← Biblioteca</a>
 <div id="hud">
   <h1>✦ Cristal Infinito ✦</h1>
   <div id="era">✧ Era do Despertar</div>
