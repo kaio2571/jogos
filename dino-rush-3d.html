@@ -456,6 +456,54 @@ const edgeL=bx(.16,.035,260,roadEdgeMat,-4.12,.015,-100),edgeR=bx(.16,.035,260,r
 const dashes=[];
 for(let i=0;i<36;i++)for(const s of[-1,1])dashes.push(bx(.075,.025,2.2,roadEdgeMat,s*LW/2,.025,-i*6));
 
+/* ---------- fluxos pseudoaleatórios independentes ---------- */
+function createRandomStream(seed){
+ let state=seed>>>0;
+ return function(){
+  state=(state+0x6D2B79F5)>>>0;
+  let t=state;
+  t=Math.imul(t^(t>>>15),t|1);
+  t^=t+Math.imul(t^(t>>>7),t|61);
+  return ((t^(t>>>14))>>>0)/4294967296;
+ };
+}
+function createRandomSeed(){
+ const values=new Uint32Array(1);
+ if(window.crypto&&typeof window.crypto.getRandomValues==='function'){
+  window.crypto.getRandomValues(values);
+  return (values[0]>>>0)||0x6D2B79F5;
+ }
+ return ((Date.now()^(Date.now()<<7))>>>0)||0x6D2B79F5;
+}
+let worldSeed=createRandomSeed();
+let worldRandom=createRandomStream(worldSeed);
+const visualRandom=createRandomStream(createRandomSeed());
+function setWorldSeed(seed){
+ if(!Number.isSafeInteger(seed)||seed<=0||seed>0xffffffff)throw new Error('Seed do mundo inválida.');
+ worldSeed=seed>>>0;
+ worldRandom=createRandomStream(worldSeed);
+}
+function runDeterminismProbe(){
+ const seed=0x4B41494F,a=createRandomStream(seed),b=createRandomStream(seed),other=createRandomStream(seed^0xA5A5A5A5),visual=createRandomStream(0x56495355);
+ let sameSeed=true,validRange=true,differentSeed=false;
+ for(let i=0;i<4096;i++){
+  const av=a(),bv=b(),ov=other();visual();
+  if(av!==bv)sameSeed=false;
+  if(!Number.isFinite(av)||av<0||av>=1)validRange=false;
+  if(i===0&&av!==ov)differentSeed=true;
+ }
+ return {passed:sameSeed&&validRange&&differentSeed,checks:{sameSeedReplays:sameSeed,valuesStayInZeroToOne:validRange,differentSeedsDiverge:differentSeed},samples:4096,algorithm:'mulberry32'};
+}
+window.KAIO_DINO_DETERMINISM_TEST=runDeterminismProbe;
+if(new URLSearchParams(location.search).get('test')==='determinism'){
+ const result=runDeterminismProbe(),panel=document.createElement('pre');
+ panel.textContent=(result.passed?'PASS':'FAIL')+' · TESTE DE DETERMINISMO\n'+Object.entries(result.checks).map(([k,v])=>(v?'✓ ':'✗ ')+k).join('\n')+'\nAmostras: '+result.samples+' | RNG: '+result.algorithm;
+ panel.style.cssText='position:fixed;z-index:10000;left:12px;right:12px;bottom:12px;margin:0;padding:14px;border:2px solid '+(result.passed?'#239b66':'#d44')+';border-radius:12px;background:#101722f2;color:#fff;font:13px/1.7 ui-monospace,monospace;white-space:pre-wrap';
+ document.body.appendChild(panel);
+ console.info('Dino Rush determinism probe:',result);
+}
+
+
 function cactus(s=1){
  const g=new THREE.Group();
  bx(.42,1.25,.42,cactusMat,0,.63,0,g);
@@ -465,23 +513,23 @@ function cactus(s=1){
  g.scale.setScalar(s);return g;
 }
 function rock(s=1){
- const g=new THREE.Group(),m=rockMats[Math.floor(Math.random()*rockMats.length)];
+ const g=new THREE.Group(),m=rockMats[Math.floor(visualRandom()*rockMats.length)];
  const a=new THREE.Mesh(new THREE.DodecahedronGeometry(.65,0),m);a.scale.set(1.2,.75,.9);a.position.y=.35;g.add(a);
  const b=new THREE.Mesh(new THREE.DodecahedronGeometry(.38,0),rockMats[(rockMats.indexOf(m)+1)%rockMats.length]);b.position.set(.42,.28,.18);g.add(b);
  g.scale.setScalar(s);return g;
 }
 function shrub(s=1){
  const g=new THREE.Group();
- for(let i=0;i<4;i++){const leaf=new THREE.Mesh(new THREE.IcosahedronGeometry(.35,0),leafMat);leaf.position.set((i-1.5)*.22,.25+Math.random()*.18,(Math.random()-.5)*.3);leaf.scale.set(1,.75,1);g.add(leaf)}
+ for(let i=0;i<4;i++){const leaf=new THREE.Mesh(new THREE.IcosahedronGeometry(.35,0),leafMat);leaf.position.set((i-1.5)*.22,.25+visualRandom()*.18,(visualRandom()-.5)*.3);leaf.scale.set(1,.75,1);g.add(leaf)}
  g.scale.setScalar(s);return g;
 }
 function barrier(){const g=new THREE.Group();bx(.2,2.1,.2,mBarrierPost,-1,1.05,0,g);bx(.2,2.1,.2,mBarrierPost,1,1.05,0,g);bx(2.2,.9,.25,mAcc,0,1.45,0,g);return g}
 function train(){const g=new THREE.Group();bx(2,3.2,8,mMid,0,1.6,0,g);bx(2.02,.5,8.02,mAcc,0,1.1,0,g);bx(1.4,1,.05,mBg,0,2.4,4.02,g);bx(1.4,1,.05,mBg,0,2.4,-4.02,g);return g}
-function side(){return(Math.random()<.5?-1:1)*(5.8+Math.random()*13)}
+function side(){return(visualRandom()<.5?-1:1)*(5.8+visualRandom()*13)}
 const deco=[];
 for(let i=0;i<34;i++){
- const r=Math.random(),m=r<.38?cactus(.65+Math.random()*.8):r<.72?rock(.7+Math.random()*.9):shrub(.8+Math.random()*.9);
- m.position.set(side(),0,10-Math.random()*125);scene.add(m);deco.push(m);
+ const r=visualRandom(),m=r<.38?cactus(.65+visualRandom()*.8):r<.72?rock(.7+visualRandom()*.9):shrub(.8+visualRandom()*.9);
+ m.position.set(side(),0,10-visualRandom()*125);scene.add(m);deco.push(m);
 }
 
 /* ---------- conjuntos 3D exclusivos de cada bioma ---------- */
@@ -524,11 +572,11 @@ function addVolcanoRock(x,z,scale){
  g.scale.setScalar(scale);g.position.set(x,0,z);scene.add(g);biomeScenery[2].push(g);
 }
 for(let i=0;i<22;i++){
- const z=8-Math.random()*135;
+ const z=8-visualRandom()*135;
  const x=side();
- addTree(x,z,.75+Math.random()*.85);
- addPine(side(),z-Math.random()*4,.75+Math.random()*.8);
- addVolcanoRock(side(),z-Math.random()*5,.55+Math.random()*.75);
+ addTree(x,z,.75+visualRandom()*.85);
+ addPine(side(),z-visualRandom()*4,.75+visualRandom()*.8);
+ addVolcanoRock(side(),z-visualRandom()*5,.55+visualRandom()*.75);
 }
 function applyBiomeScenery(){
  deco.forEach(o=>o.visible=activeBiomeIndex===0);
@@ -540,10 +588,10 @@ const ridges=[];
 for(let layer=0;layer<3;layer++){
  const group=new THREE.Group(),count=9;
  for(let i=0;i<count;i++){
-  const h=8+Math.random()*(layer===0?10:layer===1?7:5),w=9+Math.random()*8;
+  const h=8+visualRandom()*(layer===0?10:layer===1?7:5),w=9+visualRandom()*8;
   const peak=new THREE.Mesh(new THREE.ConeGeometry(w,h,5),mountainMats[(i+layer)%mountainMats.length]);
-  peak.position.set((i-(count-1)/2)*13+(Math.random()-.5)*4,h*.48,-82-layer*18);
-  peak.rotation.y=Math.random()*Math.PI;group.add(peak);
+  peak.position.set((i-(count-1)/2)*13+(visualRandom()-.5)*4,h*.48,-82-layer*18);
+  peak.rotation.y=visualRandom()*Math.PI;group.add(peak);
  }
  scene.add(group);ridges.push(group);
 }
@@ -552,7 +600,7 @@ const clouds=[];
 for(let i=0;i<7;i++){
  const g=new THREE.Group();
  for(let j=0;j<4;j++){const puff=new THREE.Mesh(new THREE.SphereGeometry(1,8,6),cloudMat);puff.scale.set(1.4,.48,.7);puff.position.set((j-1.5)*1.1,Math.sin(j)*.16,0);g.add(puff)}
- g.position.set((Math.random()-.5)*38,10+Math.random()*7,-25-Math.random()*95);scene.add(g);clouds.push(g);
+ g.position.set((visualRandom()-.5)*38,10+visualRandom()*7,-25-visualRandom()*95);scene.add(g);clouds.push(g);
 }
 /* postes de madeira com pequenas lanternas/placas na beira da pista */
 const markers=[];
@@ -602,7 +650,7 @@ function removeObstacleAt(index){
 function place(k,lane,z){const o=k==='c'?{m:cactus(1),hw:.45,y0:0,y1:1.35,hz:.4}:k==='b'?{m:barrier(),hw:1,y0:1,y1:1.9,hz:.35}:{m:train(),hw:1,y0:0,y1:3.2,hz:4};
  o.kind=k;o.id=++netObsSeq;o.m.position.set((lane-1)*LW,0,z);scene.add(o.m);obs.push(o)}
 function pick(allowTrain=true){
- const r=Math.random();
+ const r=worldRandom();
  if(dist<120)return r<.62?'c':'b';
  if(dist<300)return r<.48?'c':'b';
  if(allowTrain&&r>.84)return 't';
@@ -612,13 +660,13 @@ function pick(allowTrain=true){
    Fileiras triplas usam apenas obstáculos saltáveis, nunca três paredes/trens. */
 function row(){
  const z=-100;
- const triple=dist>220&&Math.random()<.42;
+ const triple=dist>220&&worldRandom()<.42;
  const lanes=[0,1,2];
  for(let i=lanes.length-1;i>0;i--){
-  const j=Math.floor(Math.random()*(i+1));
+  const j=Math.floor(worldRandom()*(i+1));
   [lanes[i],lanes[j]]=[lanes[j],lanes[i]];
  }
- safe=Math.max(0,Math.min(2,safe+Math.floor(Math.random()*3)-1));
+ safe=Math.max(0,Math.min(2,safe+Math.floor(worldRandom()*3)-1));
  const count=triple?3:2;
  const blocked=triple?lanes:lanes.filter(l=>l!==safe);
  for(let i=0;i<blocked.length;i++){
@@ -687,7 +735,7 @@ function showMultiplayerMenu(){
  $('#mp-start-actions').hidden=false;$('#mp-host-panel').hidden=true;$('#mp-join-panel').hidden=true;$('#mp-input').value='';$('#mp-status').textContent='Crie uma sala ou entre com o PIN de três números.';
 }
 function mpStatus(s){$('#mp-status').textContent=s;}
-function randomMpPin(){const a=new Uint32Array(1);if(crypto&&crypto.getRandomValues)crypto.getRandomValues(a);else a[0]=Math.random()*0xffffffff;return String(a[0]%1000).padStart(3,'0');}
+function randomMpPin(){const a=new Uint32Array(1);if(crypto&&crypto.getRandomValues)crypto.getRandomValues(a);else a[0]=visualRandom()*0xffffffff;return String(a[0]%1000).padStart(3,'0');}
 function mpError(e){const t=e&&e.type||'';if(t==='peer-unavailable')return 'Não encontramos essa sala. Confira o PIN.';if(t==='unavailable-id')return 'Esse PIN já está ocupado. Vamos escolher outro.';if(t==='browser-incompatible')return 'Este navegador não oferece suporte à conexão multiplayer.';if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed')return 'Falha no serviço de conexão. Confira a internet.';if(t==='webrtc')return 'Não foi possível conectar os aparelhos diretamente. Confira a rede.';return 'Não foi possível conectar. Tente novamente.';}
 function openMpPeer(id){return new Promise((resolve,reject)=>{let done=false,p;const timer=setTimeout(()=>{if(done)return;done=true;try{p&&p.destroy()}catch(e){}reject(new Error('timeout'));},12000);try{p=new Peer(id,{debug:0});}catch(e){clearTimeout(timer);reject(e);return;}p.on('open',()=>{if(done)return;done=true;clearTimeout(timer);resolve(p);});p.on('error',e=>{if(done)return;done=true;clearTimeout(timer);try{p.destroy()}catch(x){}reject(e);});});}
 function leaveMultiplayer(){
@@ -730,6 +778,7 @@ function joinMpRoom(){
  netConnectTimer=setTimeout(()=>{if(netRole==='guest'&&(!netChannel||!netChannel.open)){leaveMultiplayer();$('#mp-join-panel').hidden=false;mpStatus('Sala não encontrada. Confira o PIN e tente novamente.');}},18000);
 }
 function startMultiplayer(){
+ setWorldSeed(createRandomSeed());
  reset();mpPlayers=[{lane:0,x:-LW,y:0,vy:0,slide:0,alive:true,coins:0},{lane:2,x:LW,y:0,vy:0,slide:0,alive:true,coins:0}];
  netObsSeq=0;netCoinSeq=0;netSnapshotTimer=0;mpGuestCoins=0;mpSimTime=0;mpSnapshotSeq=0;mpLastSnapshotSeq=0;mpSnapshotBuffer=[];mpLastSnapshotAt=0;mpInputSeq=0;mpLastInputAt=0;mpPendingInput=null;mpLastInputAck=0;mpRemoteInput=null;mpRemoteInputSeq=0;mpRemoteAppliedSeq=0;mpRemoteJumpSeq=0;mpRemoteDuckSeq=0;mpGuestJumpSeq=0;mpGuestDuckSeq=0;state='run';rivalDino.visible=true;rivalShadow.visible=true;
  mDinoSkin.color.set(0x2587ff);$('#ov').hidden=true;$('#pause').textContent='Ⅱ';beep(440,.1,'square',.04,660);
@@ -785,8 +834,9 @@ function mpAction(action){
  mpPendingInput={kind:'input',seq:++mpInputSeq,lane:Math.max(0,Math.min(2,Math.round(t.lane??p.lane))),jumpSeq:mpGuestJumpSeq,duckSeq:mpGuestDuckSeq};
  flushMpInput(true);
 }
+const MP_PROTOCOL_VERSION=2;
 function mpSnapshot(){
- return {kind:'snapshot',seq:mpSnapshotSeq+1,simTime:mpSimTime,state,dist,speed,biome:activeBiomeIndex,players:mpPlayers.map(p=>({lane:p.lane,x:p.x,y:p.y,slide:p.slide,alive:p.alive,coins:p.coins})),obs:obs.map(o=>({id:o.id,kind:o.kind,x:o.m.position.x,z:o.m.position.z})),coins:coins.map(o=>({id:o.userData.netId,x:o.position.x,y:o.position.y,z:o.position.z})),winner:mpPlayers.findIndex(p=>p.alive)};
+ return {kind:'snapshot',protocolVersion:MP_PROTOCOL_VERSION,worldSeed,seq:mpSnapshotSeq+1,simTime:mpSimTime,state,dist,speed,biome:activeBiomeIndex,players:mpPlayers.map(p=>({lane:p.lane,x:p.x,y:p.y,slide:p.slide,alive:p.alive,coins:p.coins})),obs:obs.map(o=>({id:o.id,kind:o.kind,x:o.m.position.x,z:o.m.position.z})),coins:coins.map(o=>({id:o.userData.netId,x:o.position.x,y:o.position.y,z:o.position.z})),winner:mpPlayers.findIndex(p=>p.alive)};
 }
 function sendMpSnapshot(force=false){
  if(netRole!=='host'||!netChannel||!netChannel.open)return;
@@ -806,14 +856,16 @@ function syncGuestObjects(snapshot){
  incomingCoins.forEach(data=>{let o=existingCoins.get(data.id);if(!o){o=new THREE.Mesh(coinGeo,mGold);o.userData.netId=data.id;o.position.set(data.x,data.y,data.z);scene.add(o);coins.push(o);}o.targetX=data.x;o.targetY=data.y;o.targetZ=data.z;});
 }
 function applyMpSnapshot(m){
+ if(!m||m.protocolVersion!==MP_PROTOCOL_VERSION||!Number.isSafeInteger(m.worldSeed)||m.worldSeed<=0||m.worldSeed>0xffffffff){mpStatus('Versão de protocolo incompatível. Atualize os dois aparelhos.');return;}
  if(!Array.isArray(m.players)||m.players.length!==2||!Number.isFinite(m.seq)||!Number.isFinite(m.simTime))return;
+ if(mpPlayers&&m.worldSeed!==worldSeed){mpStatus('A seed do mundo mudou durante a partida. Pacote ignorado.');return;}
  if(m.seq<=mpLastSnapshotSeq||m.simTime<(mpSnapshotBuffer.length?mpSnapshotBuffer[mpSnapshotBuffer.length-1].simTime:0))return;
  mpLastSnapshotSeq=m.seq;
  if(Number.isSafeInteger(m.inputAck))mpLastInputAck=Math.max(mpLastInputAck,Math.min(mpInputSeq,m.inputAck));
  if(mpPendingInput&&mpLastInputAck>=mpPendingInput.seq)mpPendingInput=null;
- const snapshot={seq:m.seq,simTime:m.simTime,state:m.state,dist:m.dist,speed:m.speed,biome:m.biome,winner:m.winner,players:m.players.map(p=>({...p})),obs:m.obs.map(o=>({...o})),coins:m.coins.map(c=>({...c}))};
+ const snapshot={protocolVersion:m.protocolVersion,worldSeed:m.worldSeed,seq:m.seq,simTime:m.simTime,state:m.state,dist:m.dist,speed:m.speed,biome:m.biome,winner:m.winner,players:m.players.map(p=>({...p})),obs:m.obs.map(o=>({...o})),coins:m.coins.map(c=>({...c}))};
  mpSnapshotBuffer.push(snapshot);if(mpSnapshotBuffer.length>MP_MAX_SNAPSHOTS)mpSnapshotBuffer.shift();
- if(!mpPlayers){reset();mpPlayers=snapshot.players.map(p=>({...p}));rivalDino.visible=true;rivalShadow.visible=true;mDinoSkin.color.set(0x2587ff);}
+ if(!mpPlayers){setWorldSeed(snapshot.worldSeed);reset();mpPlayers=snapshot.players.map(p=>({...p}));rivalDino.visible=true;rivalShadow.visible=true;mDinoSkin.color.set(0x2587ff);}
  mpTargetPlayers=snapshot.players.map(p=>({...p}));dist=snapshot.dist;speed=snapshot.speed;
  if(snapshot.biome!==activeBiomeIndex)setBiome(snapshot.biome,false);
  const local=snapshot.players[1];if(local.coins>mpGuestCoins){const earned=local.coins-mpGuestCoins;bankCoins+=earned;saveBank();mpGuestCoins=local.coins;}
@@ -861,6 +913,7 @@ function show(t,p,b){
 function start(){
  if(netRole)return;
  if(state==='run'||state==='paused'||(state==='over'&&performance.now()<lock))return;
+ setWorldSeed(createRandomSeed());
  reset();state='run';$('#ov').hidden=true;$('#pause').textContent='Ⅱ';beep(440,.1,'square',.04,660);
 }
 function resume(){
@@ -995,12 +1048,12 @@ function tick(){
   consumeMpInput();
   speed=Math.min(50,14+dist*.01);const ds=speed*simDt;dist+=ds;syncBiome();
   for(const p of mpPlayers){if(!p.alive)continue;p.x+=( (p.lane-1)*LW-p.x)*Math.min(1,14*simDt);p.vy-=34*simDt;p.y+=p.vy*simDt;if(p.y<=0){p.y=0;p.vy=0;}if(p.slide>0)p.slide=Math.max(0,p.slide-simDt);}
-  sinceRow+=ds;if(sinceRow>=gap){sinceRow=0;gap=Math.max(24,speed*1.15)+Math.random()*8;row();}
+  sinceRow+=ds;if(sinceRow>=gap){sinceRow=0;gap=Math.max(24,speed*1.15)+worldRandom()*8;row();}
   for(let i=obs.length-1;i>=0;i--){const o=obs[i],p=o.m.position,prevZ=p.z;p.z+=ds;if(p.z>14){removeObstacleAt(i);continue;}const crossed=prevZ<=o.hz+.4&&p.z>=-(o.hz+.4);if(crossed){for(const player of mpPlayers){if(!player.alive)continue;const vertical=player.y<o.y1&&player.y+(player.slide>0?.8:1.6)>o.y0;if(Math.abs(p.x-player.x)<o.hw+.42&&vertical)player.alive=false;}}}
   for(let i=coins.length-1;i>=0;i--){const coin=coins[i],prevZ=coin.position.z;coin.position.z+=ds;coin.rotation.y+=simDt*5;let collected=false;for(const player of mpPlayers){if(!player.alive)continue;if(prevZ<=1&&coin.position.z>=-1&&Math.abs(coin.position.x-player.x)<.9&&coin.position.y>player.y-.3&&coin.position.y<player.y+(player.slide>0?.8:1.6)+.3){player.coins++;if(mpPlayers[0]===player){nCoins++;bankCoins++;saveBank();}collected=true;}}if(coin.position.z>8||collected){scene.remove(coin);coins.splice(i,1);}}
   for(const d of dashes){d.position.z+=ds;if(d.position.z>12)d.position.z-=216}
-  for(const m of deco){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=132+Math.random()*18;m.position.x=side();}}}
-  for(const set of biomeScenery){for(const m of set){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=138+Math.random()*22;m.position.x=side();}}}}
+  for(const m of deco){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=132+visualRandom()*18;m.position.x=side();}}}
+  for(const set of biomeScenery){for(const m of set){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=138+visualRandom()*22;m.position.x=side();}}}}
   for(const m of markers){if(m.visible){m.position.z+=ds;if(m.position.z>12)m.position.z-=126;}}
   for(const cloud of clouds){cloud.position.x+=simDt*.22;if(cloud.position.x>25)cloud.position.x=-25;}
   mpSimTime+=simDt;phase+=simDt*speed*.7;netSnapshotTimer+=simDt;if(netSnapshotTimer>=.12){netSnapshotTimer%=.12;sendMpSnapshot();}
@@ -1013,8 +1066,8 @@ function tick(){
   /* Entidades de jogo vêm exclusivamente dos snapshots interpolados.
      Elementos decorativos acompanham a mesma velocidade do mundo. */
   for(const d of dashes){d.position.z+=ds;if(d.position.z>12)d.position.z-=216;}
-  for(const m of deco){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=132+Math.random()*18;m.position.x=side();}}}
-  for(const set of biomeScenery){for(const m of set){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=138+Math.random()*22;m.position.x=side();}}}}
+  for(const m of deco){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=132+visualRandom()*18;m.position.x=side();}}}
+  for(const set of biomeScenery){for(const m of set){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=138+visualRandom()*22;m.position.x=side();}}}}
   for(const m of markers){if(m.visible){m.position.z+=ds;if(m.position.z>12)m.position.z-=126;}}
   for(const cloud of clouds){cloud.position.x+=dt*.22;if(cloud.position.x>25)cloud.position.x=-25;}
   phase+=dt*speed*.7;
@@ -1025,7 +1078,7 @@ function tick(){
   vy-=34*dt;py+=vy*dt;if(py<=0){py=0;vy=0;if(wantSlide){slideT=.75;wantSlide=false}}
   if(slideT>0)slideT-=dt;
   ph=slideT>0?.8:1.6;
-  sinceRow+=ds;if(sinceRow>=gap){sinceRow=0;gap=Math.max(24,speed*1.15)+Math.random()*8;row()}
+  sinceRow+=ds;if(sinceRow>=gap){sinceRow=0;gap=Math.max(24,speed*1.15)+worldRandom()*8;row()}
   for(let i=obs.length-1;i>=0;i--){
    const o=obs[i],p=o.m.position,prevZ=p.z;p.z+=ds;
    if(p.z>14){removeObstacleAt(i);continue}
@@ -1043,8 +1096,8 @@ function tick(){
    }
   }
   for(const d of dashes){d.position.z+=ds;if(d.position.z>12)d.position.z-=216}
-  for(const m of deco){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=132+Math.random()*18;m.position.x=side();}}}
-  for(const set of biomeScenery){for(const m of set){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=138+Math.random()*22;m.position.x=side();}}}}
+  for(const m of deco){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=132+visualRandom()*18;m.position.x=side();}}}
+  for(const set of biomeScenery){for(const m of set){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=138+visualRandom()*22;m.position.x=side();}}}}
   for(const m of markers){if(m.visible){m.position.z+=ds;if(m.position.z>12)m.position.z-=126;}}
   for(const c of clouds){c.position.x+=dt*.22;if(c.position.x>25)c.position.x=-25;}
   phase+=dt*speed*.7;
@@ -1080,13 +1133,13 @@ function tick(){
   const bz=mobilePortrait?8.5+(1-asp)*3:8.5,by=mobilePortrait?5+(1-asp)*1.8:5;
   const targetFov=mobilePortrait?portraitFov(60):60;
   if(Math.abs(cam.fov-targetFov)>.01){cam.fov=targetFov;cam.updateProjectionMatrix();}
-  cam.position.set(center*.35+(Math.random()-.5)*shake*.4,by+(Math.random()-.5)*shake*.4,bz);
+  cam.position.set(center*.35+(visualRandom()-.5)*shake*.4,by+(visualRandom()-.5)*shake*.4,bz);
   cam.lookAt(center*.25,1.2,-9);
  }else{
   const bz=mobilePortrait?7.2+(1-asp)*3.8:7.2,by=mobilePortrait?4.4+(1-asp)*1.9:4.4;
   const targetFov=mobilePortrait?portraitFov(baseFov):baseFov;
   if(Math.abs(cam.fov-targetFov)>.01){cam.fov=targetFov;cam.updateProjectionMatrix();}
-  cam.position.set(px*.6+(Math.random()-.5)*shake*.4,by+(Math.random()-.5)*shake*.4,bz);
+  cam.position.set(px*.6+(visualRandom()-.5)*shake*.4,by+(visualRandom()-.5)*shake*.4,bz);
   cam.lookAt(px*.5,1.2,-9);
  }
  /* hud */
