@@ -569,7 +569,7 @@ function setupMpConnection(ch){
   else if(netRole==='guest'&&m.kind==='snapshot')applyMpSnapshot(m);
   else if(netRole==='guest'&&m.kind==='finish'){finishMultiplayer(m.winner,m.message,false);}
  });
- ch.on('close',()=>{if(!netRole)return;state='paused';show('Conexão encerrada','O outro jogador saiu da sala. Volte ao menu para iniciar outra partida.','Voltar ao menu');$('#go').onclick=()=>{leaveMultiplayer();showMenu();};});
+ ch.on('close',()=>{if(!netRole)return;state='paused';$('#mp-panel').hidden=true;$('#menu-actions').hidden=true;$('#menu-back').hidden=false;show('Conexão encerrada','O outro jogador saiu da sala. Volte ao menu para iniciar outra partida.','Voltar ao menu');$('#go').onclick=()=>{leaveMultiplayer();showMenu();};});
  ch.on('error',()=>mpStatus('A conexão foi interrompida.')); 
 }
 async function createMpRoom(){
@@ -631,12 +631,15 @@ function syncGuestObjects(snapshot){
  incomingCoins.forEach(data=>{let o=coins.find(x=>x.userData.netId===data.id);if(!o){o=new THREE.Mesh(coinGeo,mGold);o.userData.netId=data.id;scene.add(o);coins.push(o);}o.position.set(data.x,data.y,data.z);});
 }
 function applyMpSnapshot(m){
- if(!mpPlayers||!Array.isArray(m.players)||m.players.length!==2)return;
+ if(!Array.isArray(m.players)||m.players.length!==2)return;
+ if(!mpPlayers){reset();mpPlayers=[];rivalDino.visible=true;rivalShadow.visible=true;mDinoSkin.color.set(0x2587ff);}
  mpPlayers=m.players.map(p=>({...p}));
  dist=m.dist;speed=m.speed;setBiome(m.biome,false);syncGuestObjects(m);
  const local=mpPlayers[1];if(local.coins>mpGuestCoins){const earned=local.coins-mpGuestCoins;bankCoins+=earned;saveBank();mpGuestCoins=local.coins;}
- if(m.state==='over'){finishMultiplayer(m.winner,m.winner===1?'Você venceu! O rival foi eliminado.':'Você foi eliminado. O rival sobreviveu.',false);return;}
- state='run';mpLastSnapshotAt=performance.now();
+ if(m.state==='over'){finishMultiplayer(m.winner,m.winner===localPlayerIndex()?'Você venceu! O rival foi eliminado.':'Você foi eliminado. O rival sobreviveu.',false);return;}
+ if(m.state==='paused'){if(state!=='paused')show('Partida pausada','O anfitrião pausou a corrida. Aguarde a retomada.','Aguardando');state='paused';}
+ else{state='run';$('#ov').hidden=true;}
+ mpLastSnapshotAt=performance.now();
 }
 function finishMultiplayer(winner,message,notify=true){
  if(state==='over')return;
@@ -667,9 +670,17 @@ function start(){
 }
 function resume(){
  if(state!=='paused')return;
+ if(netRole==='guest')return;
  state='run';$('#ov').hidden=true;$('#pause').textContent='Ⅱ';
+ if(netRole==='host')sendMpSnapshot(true);
 }
 function togglePause(){
+ if(mpActive()){
+  if(netRole!=='host')return;
+  if(state==='run'){state='paused';$('#pause').textContent='▶';show('Partida pausada','O anfitrião pausou a corrida.','Continuar');sendMpSnapshot(true);}
+  else if(state==='paused')resume();
+  return;
+ }
  if(state==='run'){
   state='paused';$('#pause').textContent='▶';
   show('Jogo pausado','Respire. Quando estiver pronto, continue sua corrida.','Continuar');
