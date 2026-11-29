@@ -1059,7 +1059,6 @@ function hostSimulationStep(simDt){
   if(mpRemoteHeartbeatAt&&performance.now()-mpRemoteHeartbeatAt>1800){
    state='paused';show('Conexão perdida','O outro jogador deixou de enviar heartbeat. A partida foi pausada.','Voltar ao menu');sendMpSnapshot(true);return;
   }
-   consumeMpInput();
    speed=Math.min(50,14+dist*.01);const ds=speed*simDt;dist+=ds;syncBiome();
    for(const p of mpPlayers){if(p===mpPlayers[1]||!p.alive)continue;p.x+=((p.lane-1)*LW-p.x)*Math.min(1,14*simDt);p.vy-=34*simDt;p.y+=p.vy*simDt;if(p.y<=0){p.y=0;p.vy=0;}if(p.slide>0)p.slide=Math.max(0,p.slide-simDt);}
    sinceRow+=ds;if(sinceRow>=gap){sinceRow=0;gap=Math.max(24,speed*1.15)+worldRandom()*8;row();}
@@ -1095,7 +1094,6 @@ function tick(){
  /* Limita o delta autoritativo para evitar saltos grandes após frames lentos.
     O excedente é descartado: acumular atraso indefinidamente faria a partida
     ficar permanentemente atrás do relógio em dispositivos com FPS baixo. */
- const simDt=Math.min(rawDt,.05);
  slowFrameEMA=slowFrameEMA*.92+rawDt*1000*.08;
  /* Ajuste gradual de resolução em qualquer dispositivo: prioriza fluidez,
     reduz custo de pixels quando o frame time sobe e recupera sem oscilações. */
