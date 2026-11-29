@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.37",
+  "version": "2026.11.29.38",
   "updatedAt": "2026-11-29",
-  "reason": "fix-guest-runtime-reference-and-scenery-sync"
+  "reason": "coalesced-sequenced-multiplayer-inputs"
 }
