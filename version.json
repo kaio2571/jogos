@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.38",
+  "version": "2026.11.29.39",
   "updatedAt": "2026-11-29",
-  "reason": "coalesced-sequenced-multiplayer-inputs"
+  "reason": "acknowledged-retrying-inputs-and-simulation-catchup"
 }
