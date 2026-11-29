@@ -969,7 +969,6 @@ document.addEventListener('visibilitychange',()=>{
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();let lastHud='',lastCameraFov=-1;
 let slowFrameEMA=16.7;
-let slowFrameEMA=16.7;
 function tick(){
  requestAnimationFrame(tick);
  const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
