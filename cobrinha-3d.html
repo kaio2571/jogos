@@ -211,6 +211,7 @@ function boom(x,z,color){
 // ---------- estado ----------
 let mode=2,act=[],food,speed,acc,state='ready',fs=1,shake=0,camMode=0;
 let netRole=null,netPeer=null,netChannel=null,netSendTimer=null,netRenderT=1,netRoomCode='',netRoomTimer=null,netConnectTimer=null;
+window.KAIO_CAN_REFRESH=()=>!netRole&&(state==='menu'||state==='over');
 let best=0;try{best=+localStorage.getItem('cobrinha3d-best')||0}catch(e){}
 
 let ac;
@@ -256,7 +257,7 @@ function showOverlay(title,msg,panel){
 }
 function menu(){
   if(netRole)leaveNet();
-  state='menu';P.forEach(p=>p.wins=0);reset();
+  state='menu';if(window.KAIO_CHECK_FOR_UPDATES)window.KAIO_CHECK_FOR_UPDATES();P.forEach(p=>p.wins=0);reset();
   showOverlay('COBRINHA 3D','Uma disputa clássica em um tabuleiro tridimensional. Escolha como quer jogar.','homeActions');
   $('t').innerHTML='COBRINHA <span>3D</span>';
   $('bestMenu').textContent=best;
@@ -683,5 +684,71 @@ function loop(now){
 requestAnimationFrame(loop);
 })();
 </script>
+
+<script>
+(() => {
+  const APP_VERSION = "2026.11.29.3";
+  const appRoot = new URL("./", window.location.href);
+  let checking = false;
+  let redirecting = false;
+
+  async function checkForUpdates() {
+    if (checking || redirecting || document.visibilityState === "hidden") return;
+    checking = true;
+    try {
+      const url = new URL("version.json", appRoot);
+      url.searchParams.set("check", String(Date.now()));
+      const response = await fetch(url.href, {
+        cache: "no-store",
+        credentials: "same-origin"
+      });
+      if (!response.ok) return;
+
+      const published = await response.json();
+      if (!published.version || published.version === APP_VERSION) return;
+
+      const canRefresh = typeof window.KAIO_CAN_REFRESH !== "function"
+        || window.KAIO_CAN_REFRESH();
+      if (!canRefresh) return;
+
+      const guardKey = "kaio-games-reloaded:" + published.version;
+      try {
+        if (sessionStorage.getItem(guardKey)) return;
+        sessionStorage.setItem(guardKey, "1");
+      } catch (_) {}
+
+      redirecting = true;
+      const destination = new URL(window.location.href);
+      destination.searchParams.set("v", published.version);
+      window.location.replace(destination.href);
+    } catch (_) {
+      // Uma falha temporária de rede não interrompe o jogo.
+    } finally {
+      checking = false;
+    }
+  }
+
+  if ("serviceWorker" in navigator) {
+    navigator.serviceWorker.register(new URL("sw.js", appRoot).href, {
+      scope: appRoot.pathname,
+      updateViaCache: "none"
+    }).then(registration => {
+      registration.update().catch(() => {});
+      document.addEventListener("visibilitychange", () => {
+        if (!document.hidden) registration.update().catch(() => {});
+      });
+    }).catch(() => {});
+  }
+
+  window.KAIO_CHECK_FOR_UPDATES = checkForUpdates;
+  checkForUpdates();
+  window.setInterval(checkForUpdates, 30000);
+  window.addEventListener("pageshow", checkForUpdates);
+  document.addEventListener("visibilitychange", () => {
+    if (!document.hidden) checkForUpdates();
+  });
+})();
+</script>
+
 </body>
 </html>
