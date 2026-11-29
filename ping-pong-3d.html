@@ -652,6 +652,7 @@
     if(gameState==='playing'){gameState='paused';ui.pause.classList.remove('hidden');updateStatus('PAUSADO');if(netRole==='host')sendNetSnapshot();}
   }
   function resumeGame() {
+    if(netRole==='guest')return;
     if(gameState==='paused') {
       if (isMobileDevice()) enterImmersiveMode();
       gameState='playing'; ui.pause.classList.add('hidden'); updateStatus('PARTIDA EM ANDAMENTO'); accumulator=0; clock.getDelta();
@@ -1271,8 +1272,8 @@
     keys[e.code]=true;
     if(e.code==='Space'&&gameState==='playing'&&!e.repeat)triggerPowerSwing(netRole==='guest'?'cpu':'player');
     if(e.code==='Escape'&&gameState==='playing'&&netRole!=='guest')pauseGame();
-    if((e.code==='Enter'||e.code==='Space') && gameState==='menu') startMatch();
-    if((e.code==='Enter'||e.code==='Space') && gameState==='paused') resumeGame();
+    if((e.code==='Enter'||e.code==='Space')&&gameState==='menu'&&!netRole)startMatch();
+    if((e.code==='Enter'||e.code==='Space')&&gameState==='paused'&&netRole!=='guest')resumeGame();
   });
   window.addEventListener('keyup',e=>{ keys[e.code]=false; });
   document.addEventListener('visibilitychange',()=>{ if(document.hidden && gameState==='playing') pauseGame(); });
