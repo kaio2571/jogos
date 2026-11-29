@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.41",
+  "version": "2026.11.29.42",
   "updatedAt": "2026-11-29",
-  "reason": "fix-duplicate-render-loop-lexical-declaration"
+  "reason": "adaptive-render-resolution-all-devices"
 }
