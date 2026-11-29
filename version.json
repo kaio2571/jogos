@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.32",
+  "version": "2026.11.29.33",
   "updatedAt": "2026-11-29",
-  "reason": "improve-dino-guest-simulation-prediction-and-mobile-rendering"
+  "reason": "fix-dino-rush-obstacle-geometry-memory-leak-and-camera-overhead"
 }
