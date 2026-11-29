@@ -584,7 +584,7 @@ let AC,muted=false;function beep(f,d,ty,v,f2){if(muted)return;try{AC=AC||new(win
 /* ---------- jogo ---------- */
 let state='ready',lock=0,dist=0,nCoins=0,speed=14,laneI=1,px=0,py=0,vy=0,slideT=0,wantSlide=false,ph=1.6,safe=1,sinceRow=0,gap=26,shake=0,phase=0,best=0;
 const NET_PEER_PREFIX='kaio-kbg-dino-';
-let netRole=null,netPeer=null,netChannel=null,netRoomCode='',netRoomTimer=null,netConnectTimer=null,netSnapshotTimer=0,netObsSeq=0,netCoinSeq=0,mpPlayers=null,mpTargetPlayers=null,mpLastSnapshotAt=0,mpGuestCoins=0,mpStaleShown=false,mpInputSeq=0,mpLastInputAt=0,mpSimTime=0,mpSnapshotSeq=0,mpLastSnapshotSeq=0,mpSnapshotBuffer=[];
+let netRole=null,netPeer=null,netChannel=null,netRoomCode='',netRoomTimer=null,netConnectTimer=null,netSnapshotTimer=0,netObsSeq=0,netCoinSeq=0,mpPlayers=null,mpTargetPlayers=null,mpLastSnapshotAt=0,mpGuestCoins=0,mpStaleShown=false,mpInputSeq=0,mpLastInputAt=0,mpRemoteInput=null,mpRemoteInputSeq=0,mpRemoteJumpSeq=0,mpRemoteDuckSeq=0,mpGuestJumpSeq=0,mpGuestDuckSeq=0,mpSimTime=0,mpSnapshotSeq=0,mpLastSnapshotSeq=0,mpSnapshotBuffer=[];
 const MP_INTERPOLATION_DELAY=.18,MP_MAX_SNAPSHOTS=12;
 const mpActive=()=>netRole==='host'||netRole==='guest';
 const localPlayerIndex=()=>netRole==='guest'?1:0;
@@ -690,7 +690,7 @@ function randomMpPin(){const a=new Uint32Array(1);if(crypto&&crypto.getRandomVal
 function mpError(e){const t=e&&e.type||'';if(t==='peer-unavailable')return 'Não encontramos essa sala. Confira o PIN.';if(t==='unavailable-id')return 'Esse PIN já está ocupado. Vamos escolher outro.';if(t==='browser-incompatible')return 'Este navegador não oferece suporte à conexão multiplayer.';if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed')return 'Falha no serviço de conexão. Confira a internet.';if(t==='webrtc')return 'Não foi possível conectar os aparelhos diretamente. Confira a rede.';return 'Não foi possível conectar. Tente novamente.';}
 function openMpPeer(id){return new Promise((resolve,reject)=>{let done=false,p;const timer=setTimeout(()=>{if(done)return;done=true;try{p&&p.destroy()}catch(e){}reject(new Error('timeout'));},12000);try{p=new Peer(id,{debug:0});}catch(e){clearTimeout(timer);reject(e);return;}p.on('open',()=>{if(done)return;done=true;clearTimeout(timer);resolve(p);});p.on('error',e=>{if(done)return;done=true;clearTimeout(timer);try{p.destroy()}catch(x){}reject(e);});});}
 function leaveMultiplayer(){
- clearTimeout(netRoomTimer);clearTimeout(netConnectTimer);netRoomTimer=netConnectTimer=null;mpPlayers=null;mpTargetPlayers=null;mpLastSnapshotAt=0;mpStaleShown=false;mpSnapshotBuffer=[];mpLastSnapshotSeq=0;mpSimTime=0;mpSnapshotSeq=0;
+ clearTimeout(netRoomTimer);clearTimeout(netConnectTimer);netRoomTimer=netConnectTimer=null;mpPlayers=null;mpTargetPlayers=null;mpLastSnapshotAt=0;mpStaleShown=false;mpSnapshotBuffer=[];mpLastSnapshotSeq=0;mpSimTime=0;mpSnapshotSeq=0;mpRemoteInput=null;mpRemoteInputSeq=0;mpRemoteJumpSeq=0;mpRemoteDuckSeq=0;mpGuestJumpSeq=0;mpGuestDuckSeq=0;
  const ch=netChannel,p=netPeer;netRole=null;netChannel=null;netPeer=null;netRoomCode='';mpPlayers=null;clearTimeout(netSnapshotTimer);
  try{if(ch)ch.close()}catch(e){}try{if(p&&!p.destroyed)p.destroy()}catch(e){}
  rivalDino.visible=false;rivalShadow.visible=false;applySkin();
@@ -700,7 +700,7 @@ function setupMpConnection(ch){
  ch.on('open',()=>{clearTimeout(netConnectTimer);netConnectTimer=null;if(netRole==='host'){clearTimeout(netRoomTimer);netRoomTimer=null;startMultiplayer();}else mpStatus('Conectado! Preparando a corrida...');});
  ch.on('data',m=>{
   if(!m||typeof m!=='object')return;
-  if(netRole==='host'&&m.kind==='input'){applyMpInput(1,m.action);}
+  if(netRole==='host'&&m.kind==='input'){queueMpInput(m);}
   else if(netRole==='guest'&&m.kind==='snapshot')applyMpSnapshot(m);
   else if(netRole==='guest'&&m.kind==='finish'){finishMultiplayer(m.winner,m.message,false);}
  });
@@ -730,17 +730,32 @@ function joinMpRoom(){
 }
 function startMultiplayer(){
  reset();mpPlayers=[{lane:0,x:-LW,y:0,vy:0,slide:0,alive:true,coins:0},{lane:2,x:LW,y:0,vy:0,slide:0,alive:true,coins:0}];
- netObsSeq=0;netCoinSeq=0;netSnapshotTimer=0;mpGuestCoins=0;mpSimTime=0;mpSnapshotSeq=0;mpLastSnapshotSeq=0;mpSnapshotBuffer=[];mpLastSnapshotAt=0;state='run';rivalDino.visible=true;rivalShadow.visible=true;
+ netObsSeq=0;netCoinSeq=0;netSnapshotTimer=0;mpGuestCoins=0;mpSimTime=0;mpSnapshotSeq=0;mpLastSnapshotSeq=0;mpSnapshotBuffer=[];mpLastSnapshotAt=0;mpInputSeq=0;mpRemoteInput=null;mpRemoteInputSeq=0;mpRemoteJumpSeq=0;mpRemoteDuckSeq=0;mpGuestJumpSeq=0;mpGuestDuckSeq=0;state='run';rivalDino.visible=true;rivalShadow.visible=true;
  mDinoSkin.color.set(0x2587ff);$('#ov').hidden=true;$('#pause').textContent='Ⅱ';beep(440,.1,'square',.04,660);
  if(netRole==='host')sendMpSnapshot(true);
 }
 function applyMpInput(index,action){
- if(netRole!=='host'||!mpPlayers||!mpPlayers[index]||!mpPlayers[index].alive)return;
+ if(!mpPlayers||!mpPlayers[index]||!mpPlayers[index].alive)return;
  const p=mpPlayers[index];
  if(action==='left')p.lane=Math.max(0,p.lane-1);
  else if(action==='right')p.lane=Math.min(2,p.lane+1);
  else if(action==='jump'&&p.y<=.001){p.vy=12;p.slide=0;}
  else if(action==='duck'){if(p.y>.001)p.vy=-22;else p.slide=.75;}
+}
+function queueMpInput(m){
+ if(netRole!=='host'||!mpPlayers||!mpPlayers[1]||!mpPlayers[1].alive)return;
+ if(!Number.isSafeInteger(m.seq)||m.seq<=mpRemoteInputSeq||!Number.isInteger(m.lane)||m.lane<0||m.lane>2||!Number.isSafeInteger(m.jumpSeq)||!Number.isSafeInteger(m.duckSeq))return;
+ if(m.jumpSeq<mpRemoteJumpSeq||m.duckSeq<mpRemoteDuckSeq)return;
+ mpRemoteInputSeq=m.seq;
+ mpRemoteInput={seq:m.seq,lane:m.lane,jumpSeq:m.jumpSeq,duckSeq:m.duckSeq};
+}
+function consumeMpInput(){
+ const m=mpRemoteInput,p=mpPlayers&&mpPlayers[1];
+ if(netRole!=='host'||!m||!p||!p.alive)return;
+ p.lane=m.lane;
+ if(m.jumpSeq>mpRemoteJumpSeq){if(p.y<=.001){p.vy=12;p.slide=0;}mpRemoteJumpSeq=m.jumpSeq;}
+ if(m.duckSeq>mpRemoteDuckSeq){if(p.y>.001)p.vy=-22;else p.slide=.75;mpRemoteDuckSeq=m.duckSeq;}
+ mpRemoteInput=null;
 }
 function mpAction(action){
  if(!mpActive()||state!=='run')return;
@@ -749,17 +764,15 @@ function mpAction(action){
  /* Previsão local: o visitante vê sua resposta de controle imediatamente,
     sem esperar o ciclo de ida e volta até o anfitrião. */
  const p=mpPlayers&&mpPlayers[1],t=mpTargetPlayers&&mpTargetPlayers[1];
- if(p&&t){
-  if(action==='left'||action==='right'){
-   const next=Math.max(0,Math.min(2,(t.lane??p.lane)+(action==='left'?-1:1)));
-   t.lane=next;t.x=(next-1)*LW;
-  }else if(action==='jump'&&p.y<=.15){p.y=1.25;t.y=1.25;}
-  else if(action==='duck'){p.slide=.75;t.slide=.75;}
- }
- const now=performance.now();
- if(now-mpLastInputAt<35)return;
- mpLastInputAt=now;
- try{netChannel.send({kind:'input',action,seq:++mpInputSeq});}catch(e){}
+ if(!p||!t)return;
+ if(action==='left'||action==='right'){
+  const next=Math.max(0,Math.min(2,(t.lane??p.lane)+(action==='left'?-1:1)));
+  t.lane=next;t.x=(next-1)*LW;
+ }else if(action==='jump'&&p.y<=.15){p.y=1.25;t.y=1.25;mpGuestJumpSeq++;}
+ else if(action==='duck'){p.slide=.75;t.slide=.75;mpGuestDuckSeq++;}
+ const queued=netChannel.dataChannel?Number(netChannel.dataChannel.bufferedAmount)||0:0;
+ if(queued>24*1024)return;
+ try{netChannel.send({kind:'input',seq:++mpInputSeq,lane:Math.max(0,Math.min(2,Math.round(t.lane??p.lane))),jumpSeq:mpGuestJumpSeq,duckSeq:mpGuestDuckSeq});}catch(e){}
 }
 function mpSnapshot(){
  return {kind:'snapshot',seq:mpSnapshotSeq+1,simTime:mpSimTime,state,dist,speed,biome:activeBiomeIndex,players:mpPlayers.map(p=>({lane:p.lane,x:p.x,y:p.y,slide:p.slide,alive:p.alive,coins:p.coins})),obs:obs.map(o=>({id:o.id,kind:o.kind,x:o.m.position.x,z:o.m.position.z})),coins:coins.map(o=>({id:o.userData.netId,x:o.position.x,y:o.position.y,z:o.position.z})),winner:mpPlayers.findIndex(p=>p.alive)};
@@ -768,7 +781,7 @@ function sendMpSnapshot(force=false){
  if(netRole!=='host'||!netChannel||!netChannel.open)return;
  const buffered=netChannel.dataChannel?Number(netChannel.dataChannel.bufferedAmount)||0:0;
  if(!force&&(buffered>24*1024||(Number(netChannel.bufferSize)||0)>2))return;
- const packet=mpSnapshot();packet.seq=++mpSnapshotSeq;
+ const packet=mpSnapshot();packet.seq=++mpSnapshotSeq;packet.inputAck=mpRemoteInputSeq;
  try{netChannel.send(packet);}catch(e){}
 }
 function syncGuestObjects(snapshot){
@@ -959,6 +972,7 @@ function tick(){
  else if(isTouchDevice&&slowFrameEMA<19&&renderScale<1){renderScale=Math.min(1,renderScale+.02);R.setPixelRatio(renderScale);}
  const tx=(laneI-1)*LW;
  if(simDt>0&&state==='run'&&netRole==='host'&&mpPlayers){
+  consumeMpInput();
   speed=Math.min(50,14+dist*.01);const ds=speed*simDt;dist+=ds;syncBiome();
   for(const p of mpPlayers){if(!p.alive)continue;p.x+=( (p.lane-1)*LW-p.x)*Math.min(1,14*simDt);p.vy-=34*simDt;p.y+=p.vy*simDt;if(p.y<=0){p.y=0;p.vy=0;}if(p.slide>0)p.slide=Math.max(0,p.slide-simDt);}
   sinceRow+=ds;if(sinceRow>=gap){sinceRow=0;gap=Math.max(24,speed*1.15)+Math.random()*8;row();}
