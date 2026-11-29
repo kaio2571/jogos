@@ -123,9 +123,14 @@
     .difficulty { margin-bottom:10px; }
     .dialog-foot { margin-top:9px; }
   }
+
+  .library-link { position:fixed; z-index:8; top:66px; left:16px; display:inline-flex; align-items:center; justify-content:center; min-height:38px; padding:8px 13px; border:1px solid var(--line); border-radius:12px; background:rgba(6,17,30,.78); color:var(--white); font-size:12px; font-weight:800; text-decoration:none; backdrop-filter:blur(10px); pointer-events:auto; }
+  .library-link:hover { background:rgba(40,75,102,.8); }
+
 </style>
 </head>
 <body>
+<a class="library-link" href="./" aria-label="Voltar à biblioteca de jogos">← Biblioteca</a>
 <div id="game">
   <div id="stage"></div>
   <div id="rotateNotice" hidden role="status" aria-live="polite">
