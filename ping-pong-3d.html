@@ -592,6 +592,7 @@
     pointerActive=false;netRenderReady=false;netSnapshotAccumulator=0;netInputAccumulator=0;
     netRemoteTarget={x:0,y:1.32};resetBallPosition();updateCameraSide();updateNetworkControls();
     updateStatus(netRole?'PVP CONECTADO — VOCÊ SACA':'SUA VEZ — PREPARE-SE');
+    updateOrientationUI();
     if(netRole==='host')sendNetSnapshot();
   }
   function beginRally() {
@@ -1086,7 +1087,10 @@
     if(!netRole)return;
     if(netRole==='guest'&&error&&error.type==='peer-unavailable'){
       clearTimeout(netConnectTimer);netConnectTimer=null;leaveNet();showPvpPanel(true);
-      document.getElementById('pvpInitialActions').hidden=true;document.getElementById('pvpJoinPanel').hidden=false;setPvpStatus(netStatusMessage(error));return;
+      document.getElementById('pvpInitialActions').hidden=true;document.getElementById('pvpJoinPanel').hidden=false;
+      document.getElementById('pvpPinInput').disabled=false;document.getElementById('connectPvpBtn').disabled=false;
+      document.getElementById('cancelPvpJoinBtn').textContent='Voltar';
+      setPvpStatus(netStatusMessage(error));return;
     }
     if(error&&error.type==='unavailable-id')return;setPvpStatus(netStatusMessage(error));
   }
@@ -1150,13 +1154,21 @@
     if(!/^\d{3}$/.test(pin)){setPvpStatus('Digite os três números do PIN.');return;}
     if(!window.Peer){setPvpStatus('O módulo de conexão não carregou. Atualize a página.');return;}
     enterImmersiveMode();leaveNet();netRole='guest';gameState='connecting';updateNetworkControls();updateScore();updateCameraSide();
-    document.getElementById('pvpInitialActions').hidden=true;document.getElementById('pvpJoinPanel').hidden=true;document.getElementById('pvpHostPanel').hidden=true;
+    document.getElementById('pvpInitialActions').hidden=true;document.getElementById('pvpJoinPanel').hidden=false;document.getElementById('pvpHostPanel').hidden=true;
+    document.getElementById('pvpPinInput').disabled=true;document.getElementById('connectPvpBtn').disabled=true;
+    document.getElementById('cancelPvpJoinBtn').textContent='Cancelar conexão';
     setPvpStatus('Procurando a sala.');
-    try{netPeer=new Peer({debug:0});}catch(e){setPvpStatus('Não foi possível iniciar a conexão.');leaveNet();return;}
+    try{netPeer=new Peer({debug:0});}catch(e){
+      setPvpStatus('Não foi possível iniciar a conexão.');leaveNet();
+      document.getElementById('pvpJoinPanel').hidden=false;document.getElementById('pvpPinInput').disabled=false;
+      document.getElementById('connectPvpBtn').disabled=false;document.getElementById('cancelPvpJoinBtn').textContent='Voltar';return;
+    }
     netPeer.on('error',handleNetPeerError);
     netPeer.on('open',()=>{if(netRole!=='guest')return;const c=netPeer.connect(NET_PEER_PREFIX+pin,{reliable:true,serialization:'json'});setupNetConnection(c);});
     clearTimeout(netConnectTimer);netConnectTimer=setTimeout(()=>{if(netRole==='guest'&&(!netChannel||!netChannel.open)){
-      leaveNet();showPvpPanel(true);document.getElementById('pvpInitialActions').hidden=true;document.getElementById('pvpJoinPanel').hidden=false;setPvpStatus('A conexão demorou. Confira o PIN e tente novamente.');
+      leaveNet();showPvpPanel(true);document.getElementById('pvpInitialActions').hidden=true;document.getElementById('pvpJoinPanel').hidden=false;
+      document.getElementById('pvpPinInput').disabled=false;document.getElementById('connectPvpBtn').disabled=false;
+      document.getElementById('cancelPvpJoinBtn').textContent='Voltar';setPvpStatus('A conexão demorou. Confira o PIN e tente novamente.');
     }},18000);
   }
   function leaveNet(){
@@ -1219,13 +1231,19 @@
   document.getElementById('createPvpRoomBtn').addEventListener('click',createPvpRoom);
   document.getElementById('openJoinPvpBtn').addEventListener('click',()=>{
     document.getElementById('pvpInitialActions').hidden=true;document.getElementById('pvpJoinPanel').hidden=false;
+    document.getElementById('pvpPinInput').disabled=false;document.getElementById('connectPvpBtn').disabled=false;
+    document.getElementById('cancelPvpJoinBtn').textContent='Voltar';
     setPvpStatus('Digite o PIN de três números da outra pessoa.');document.getElementById('pvpPinInput').focus();
   });
   document.getElementById('connectPvpBtn').addEventListener('click',joinPvpRoom);
   document.getElementById('pvpPinInput').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,3);});
   document.getElementById('pvpPinInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();joinPvpRoom();}});
   document.getElementById('cancelPvpJoinBtn').addEventListener('click',()=>{
-    document.getElementById('pvpInitialActions').hidden=false;document.getElementById('pvpJoinPanel').hidden=true;setPvpStatus('Crie uma sala ou entre com o PIN de outra pessoa.');
+    if(netRole==='guest')leaveNet();
+    document.getElementById('pvpPinInput').disabled=false;document.getElementById('connectPvpBtn').disabled=false;
+    document.getElementById('cancelPvpJoinBtn').textContent='Voltar';
+    document.getElementById('pvpInitialActions').hidden=false;document.getElementById('pvpJoinPanel').hidden=true;
+    setPvpStatus('Crie uma sala ou entre com o PIN de outra pessoa.');
   });
   document.getElementById('cancelPvpHostBtn').addEventListener('click',()=>{leaveNet();showPvpPanel(true);setPvpStatus('Sala cancelada.');});
   document.getElementById('copyPvpPinBtn').addEventListener('click',async()=>{
