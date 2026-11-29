@@ -1121,7 +1121,7 @@ function tick(){
   }
  }
  const tx=(laneI-1)*LW;
- else if(state==='run'&&netRole==='guest'&&mpPlayers){
+ if(state==='run'&&netRole==='guest'&&mpPlayers){
   const ds=speed*dt;
   interpolateMpSnapshots();
   const guest=mpPlayers[1];
