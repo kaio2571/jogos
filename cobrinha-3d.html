@@ -550,7 +550,8 @@ function step(){
 function turn(i,x,z){
   if(state!=='play')return;
   if(netRole==='guest'){
-    if(netChannel&&netChannel.readyState==='open')netChannel.send(JSON.stringify({kind:'input',x,z}));
+    // PeerJS DataConnection exposes "open" (boolean), not RTCDataChannel.readyState.
+    if(netChannel&&netChannel.open===true)netChannel.send({kind:'input',x,z});
     return;
   }
   const p=P[i],l=p.queue.length?p.queue[p.queue.length-1]:p.dir;
@@ -603,14 +604,13 @@ $('netJoinBtn').addEventListener('click',()=>{
 });
 $('netConnectBtn').addEventListener('click',joinNetRoom);
 $('netPinInput').addEventListener('input',()=>{
-  $('netPinInput').value=$('netPinInput').value.replace(/D/g,'').slice(0,3);
+  $('netPinInput').value=$('netPinInput').value.replace(/\D/g,'').slice(0,3);
 });
 $('netPinInput').addEventListener('keydown',event=>{
   if(event.key==='Enter'){event.preventDefault();joinNetRoom()}
 });
 $('netCancelHost').addEventListener('click',()=>{leaveNet();showNetMenu()});
 $('netCancelJoin').addEventListener('click',()=>{leaveNet();showNetMenu()});
-$('netCancelJoin').addEventListener('click',showNetMenu);
 $('netBackBtn').addEventListener('click',()=>{leaveNet();menu()});
 $('netLeaveBtn').addEventListener('click',()=>{leaveNet();menu()});
 $('netExitBtn').addEventListener('click',()=>{leaveNet();menu()});
