@@ -84,6 +84,15 @@
   .sensitivity-control input[type="range"] { display:block; width:100%; height:24px; margin:0; accent-color:var(--cyan); cursor:pointer; touch-action:pan-y; }
   .sensitivity-scale { display:flex; justify-content:space-between; color:#8298ad; font-size:9px; font-weight:750; letter-spacing:.05em; }
   .sensitivity-note { margin:7px 0 0 !important; color:#8298ad !important; font-size:10px !important; line-height:1.4 !important; }
+  .pvp-panel { display:grid; gap:11px; margin:12px 0 4px; padding:14px; border:1px solid rgba(67,217,232,.2); border-radius:16px; background:rgba(0,0,0,.2); text-align:center; }
+  .pvp-panel[hidden],.pvp-panel [hidden] { display:none !important; }
+  .pvp-title { margin:0; color:var(--white); font-size:15px; font-weight:900; }
+  .pvp-status { margin:0 auto !important; color:var(--muted) !important; font-size:12px !important; line-height:1.45 !important; }
+  .pvp-actions { display:grid; gap:8px; }
+  .pvp-pin { padding:12px; border:1px solid rgba(67,217,232,.24); border-radius:12px; background:rgba(67,217,232,.06); color:var(--cyan); font-size:42px; font-weight:950; letter-spacing:.24em; font-variant-numeric:tabular-nums; }
+  #pvpPinInput { width:100%; min-height:54px; padding:10px; border:1px solid rgba(67,217,232,.35); border-radius:12px; background:rgba(0,0,0,.25); color:var(--white); text-align:center; font:900 27px ui-monospace,monospace; letter-spacing:.3em; }
+  #pvpPinInput:focus { outline:2px solid var(--cyan); outline-offset:2px; }
+  .top-actions button[hidden] { display:none !important; }
   @media (max-width:650px) {
     .topbar { top:max(10px,env(safe-area-inset-top)); width:calc(100% - 20px); }
     .brand-mark { width:31px; height:31px; }
@@ -142,6 +151,7 @@
       <button class="icon-btn" id="pauseBtn" aria-label="Pausar" title="Pausar">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 5v14M15 5v14"/></svg>
       </button>
+      <button class="icon-btn" id="leaveNetBtn" hidden aria-label="Sair da sala" title="Sair da sala">×</button>
       <button class="icon-btn" id="fullscreenBtn" aria-label="Tela cheia" title="Tela cheia">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m13-5h3a2 2 0 0 1 2 2v3M3 16v3a2 2 0 0 0 2 2h3m13-5v3a2 2 0 0 1-2 2h-3"/></svg>
       </button>
@@ -157,7 +167,7 @@
     <div class="dialog">
       <div class="eyebrow">Desafio 3D</div>
       <h1>RA<span>LLY</span></h1>
-      <p>Entre na partida. Mova a raquete durante o contato: movimentos laterais geram curvas e movimentos verticais alteram o efeito. A bola precisa quicar na metade adversária antes de cair no chão.</p>
+      <p id="menuDescription">Entre na partida. Mova a raquete durante o contato: movimentos laterais geram curvas e movimentos verticais alteram o efeito. A bola precisa quicar na metade adversária antes de cair no chão.</p>
       <div class="difficulty" aria-label="Dificuldade">
         <button data-level="easy">FÁCIL</button>
         <button data-level="normal" class="active">NORMAL</button>
@@ -172,8 +182,30 @@
         <div class="sensitivity-scale"><span>Precisa</span><span>Rápida</span></div>
         <p class="sensitivity-note">Ajusta quanto a raquete se desloca conforme o dedo desliza.</p>
       </div>
-      <button class="primary-btn" id="startBtn">Começar partida</button>
+      <button class="primary-btn" id="startBtn">Jogar contra CPU</button>
+      <button class="secondary-btn" id="pvpOpenBtn">⚡ Jogar PVP via PIN</button>
       <button class="secondary-btn" id="libraryMenuBtn">← Voltar à biblioteca</button>
+      <div id="pvpPanel" class="pvp-panel" hidden>
+        <h2 class="pvp-title">PARTIDA PELA REDE</h2>
+        <p class="pvp-status" id="pvpStatus">Crie uma sala e compartilhe o PIN de três números.</p>
+        <div class="pvp-actions" id="pvpInitialActions">
+          <button class="primary-btn" id="createPvpRoomBtn">Criar sala</button>
+          <button class="secondary-btn" id="openJoinPvpBtn">Entrar com PIN</button>
+          <button class="secondary-btn" id="pvpBackBtn">Voltar</button>
+        </div>
+        <div class="pvp-actions" id="pvpHostPanel" hidden>
+          <div class="pvp-pin" id="pvpRoomCode">---</div>
+          <button class="primary-btn" id="copyPvpPinBtn">Copiar PIN</button>
+          <p class="pvp-status">Compartilhe o código e mantenha esta tela aberta. A partida começa quando o outro jogador conectar.</p>
+          <button class="secondary-btn" id="cancelPvpHostBtn">Cancelar sala</button>
+        </div>
+        <div class="pvp-actions" id="pvpJoinPanel" hidden>
+          <label class="pvp-status" for="pvpPinInput">Digite o PIN exibido no outro aparelho</label>
+          <input id="pvpPinInput" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="3" pattern="[0-9]{3}" placeholder="000" aria-label="PIN da partida">
+          <button class="primary-btn" id="connectPvpBtn">Conectar</button>
+          <button class="secondary-btn" id="cancelPvpJoinBtn">Voltar</button>
+        </div>
+      </div>
       <div class="dialog-foot">WASD / SETAS · ESPAÇO PARA GOLPE FORTE · TOQUE NO CELULAR</div>
     </div>
   </div>
@@ -208,6 +240,7 @@
   <div id="error"><div><h2>Não foi possível iniciar o 3D.</h2><p>Verifique sua conexão para carregar o motor gráfico e tente abrir este arquivo novamente em um navegador com WebGL habilitado.</p></div></div>
 </div>
 <script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/peerjs/1.5.5/peerjs.min.js"></script>
 <script>
 (() => {
   'use strict';
@@ -247,7 +280,14 @@
   let accumulator = 0;
   let playerScore = 0, cpuScore = 0;
   let level = 'normal';
-  let gameState = 'menu';
+  let gameState='menu';
+  let netRole=null,netPeer=null,netChannel=null,netRoomCode='';
+  let netRoomTimer=null,netConnectTimer=null;
+  let netRemoteTarget={x:0,y:1.32};
+  let netRenderTarget=null,netRenderReady=false;
+  let netSnapshotAccumulator=0,netInputAccumulator=0;
+  let netInputSequence=0,netRemoteSequence=0;
+  const NET_PEER_PREFIX='kaio-rally-pvp-';
   let rallyActive = false;
   let serveTimer = 0;
   let playerPowerTimer = 0;
@@ -408,7 +448,7 @@
     if(!renderer || !camera) return;
     camera.aspect=innerWidth/innerHeight;
     camera.fov = innerWidth < 650 ? 48 : 43;
-    camera.position.set(0, innerWidth < 650 ? 6.5 : 5.8, innerWidth < 650 ? 9.6 : 8.4);
+    camera.position.set(0,innerWidth<650?6.5:5.8,(netRole==='guest'?-1:1)*(innerWidth<650?9.6:8.4));
     camera.lookAt(0,1,0);
     camera.updateProjectionMatrix();
     renderer.setSize(innerWidth,innerHeight);
@@ -451,8 +491,42 @@
     ui.toast.classList.add('show'); toastTimer=.95;
   }
   function updateScore() {
-    ui.playerScore.textContent=playerScore;
-    ui.cpuScore.textContent=cpuScore;
+    const labels=document.querySelectorAll('.score-label'),guest=netRole==='guest';
+    ui.playerScore.textContent=guest?cpuScore:playerScore;
+    ui.cpuScore.textContent=guest?playerScore:cpuScore;
+    if(labels[0])labels[0].textContent=guest?'ADVERSÁRIO':'VOCÊ';
+    if(labels[1])labels[1].textContent=netRole?(guest?'VOCÊ':'ADVERSÁRIO'):'CPU';
+  }
+  function updateNetworkControls(){
+    document.getElementById('pauseBtn').hidden=netRole==='guest';
+    document.getElementById('leaveNetBtn').hidden=!netRole;
+    document.getElementById('againBtn').hidden=netRole==='guest';
+    document.getElementById('resumeBtn').hidden=netRole==='guest';
+    document.getElementById('restartBtn').hidden=netRole==='guest';
+  }
+  function updateCameraSide(){
+    if(!camera)return;
+    const sign=netRole==='guest'?-1:1;
+    camera.position.set(0,innerWidth<650?6.5:5.8,sign*(innerWidth<650?9.6:8.4));camera.lookAt(0,1,0);
+  }
+  function showPvpPanel(show=true){
+    document.getElementById('pvpPanel').hidden=!show;
+    ['.difficulty','.sensitivity-control','#startBtn','#pvpOpenBtn','#libraryMenuBtn','.dialog-foot','#menuDescription'].forEach(selector=>{
+      const el=document.querySelector('#menuOverlay '+selector);if(el)el.hidden=show;
+    });
+    if(show){
+      document.getElementById('pvpInitialActions').hidden=false;
+      document.getElementById('pvpHostPanel').hidden=true;
+      document.getElementById('pvpJoinPanel').hidden=true;
+    }
+  }
+  function setPvpStatus(message){const el=document.getElementById('pvpStatus');if(el)el.textContent=message;}
+  function returnToMainMenu(){
+    if(netRole)leaveNet();
+    gameState='menu';rallyActive=false;
+    ui.menu.classList.remove('hidden');ui.pause.classList.add('hidden');ui.end.classList.add('hidden');
+    showPvpPanel(false);playerScore=0;cpuScore=0;updateScore();updateStatus('PRONTO PARA JOGAR');
+    updateCameraSide();updateOrientationUI();
   }
   function updateStatus(text) { ui.status.textContent=text; }
   const isMobileDevice = () =>
@@ -503,6 +577,7 @@
   }
 
   function startMatch() {
+    if(netRole==='guest')return;
     if (isMobileDevice()) enterImmersiveMode();
     unlockAudio();
     playerScore=0; cpuScore=0; updateScore();
@@ -514,9 +589,10 @@
     cpuPaddle.position.set(0,1.32,CPU_Z);
     playerPaddleVelocity.set(0,0,0); cpuPaddleVelocity.set(0,0,0);
     lastPlayerX=lastCpuX=0; lastPlayerY=lastCpuY=1.32;
-    pointerActive=false;
-    resetBallPosition();
-    updateStatus('SUA VEZ — PREPARE-SE');
+    pointerActive=false;netRenderReady=false;netSnapshotAccumulator=0;netInputAccumulator=0;
+    netRemoteTarget={x:0,y:1.32};resetBallPosition();updateCameraSide();updateNetworkControls();
+    updateStatus(netRole?'PVP CONECTADO — VOCÊ SACA':'SUA VEZ — PREPARE-SE');
+    if(netRole==='host')sendNetSnapshot();
   }
   function beginRally() {
     if(gameState!=='playing') return;
@@ -557,36 +633,33 @@
     sound(playerWon?620:190,.18,'triangle',.045);
     updateStatus(reason);
     const won = (playerScore>=7 || cpuScore>=7) && Math.abs(playerScore-cpuScore)>=2;
-    if(won) {
-      setTimeout(()=>finishMatch(),950);
-    } else {
-      serveTimer=1.35;
-      resetBallPosition();
-    }
+    if(won)setTimeout(()=>finishMatch(),950);
+    else{serveTimer=1.35;resetBallPosition();if(netRole==='host')sendNetSnapshot();}
   }
-  function finishMatch() {
-    if(gameState!=='playing') return;
+  function finishMatch(){
+    if(gameState!=='playing')return;
     gameState='ended';
-    const won=playerScore>cpuScore;
+    const local=netRole==='guest'?cpuScore:playerScore,other=netRole==='guest'?playerScore:cpuScore,won=local>other;
     document.getElementById('endEyebrow').textContent=won?'VITÓRIA':'FIM DE JOGO';
     document.getElementById('endTitle').innerHTML=won?'VOCÊ <span>VENCEU</span>':'BOA <span>PARTIDA</span>';
-    document.getElementById('endText').textContent=`Placar final: ${playerScore} × ${cpuScore}. ${won?'Excelente reflexo!':'Treine mais um pouco e tente novamente.'}`;
-    ui.end.classList.remove('hidden');
-    updateStatus('PARTIDA ENCERRADA');
+    document.getElementById('endText').textContent=`Placar final: ${local} × ${other}. ${won?'Excelente reflexo!':'Treine mais um pouco e tente novamente.'}`;
+    ui.end.classList.remove('hidden');updateStatus('PARTIDA ENCERRADA');
+    if(netRole==='host')sendNetSnapshot();
   }
-  function pauseGame() {
-    if(gameState==='playing') { gameState='paused'; ui.pause.classList.remove('hidden'); updateStatus('PAUSADO'); }
+  function pauseGame(){
+    if(netRole==='guest')return;
+    if(gameState==='playing'){gameState='paused';ui.pause.classList.remove('hidden');updateStatus('PAUSADO');if(netRole==='host')sendNetSnapshot();}
   }
   function resumeGame() {
     if(gameState==='paused') {
       if (isMobileDevice()) enterImmersiveMode();
       gameState='playing'; ui.pause.classList.add('hidden'); updateStatus('PARTIDA EM ANDAMENTO'); accumulator=0; clock.getDelta();
-      updateOrientationUI();
+      updateOrientationUI();if(netRole==='host')sendNetSnapshot();
     }
   }
-  function triggerPowerSwing(side='player') {
-    if(side==='player') playerPowerTimer=.24;
-    else cpuPowerTimer=.24;
+  function triggerPowerSwing(side='player'){
+    if(side==='player')playerPowerTimer=.24;else cpuPowerTimer=.24;
+    if(netRole==='guest'&&side==='cpu')sendNetInput(true);
   }
 
   function updatePaddleTilt(side, paddle, velocity, dt, powerTimer) {
@@ -607,32 +680,32 @@
     paddle.rotation.z=mirror*clamp(-velocity.x*.018,-.085,.085);
   }
 
-  function updatePlayer(dt) {
-    playerPowerTimer=Math.max(0,playerPowerTimer-dt);
-    const speed=4.25;
-    const oldX=playerPaddle.position.x, oldY=playerPaddle.position.y;
+  function updateHumanPaddle(side,paddle,velocity,dt){
+    if(side==='player')playerPowerTimer=Math.max(0,playerPowerTimer-dt);else cpuPowerTimer=Math.max(0,cpuPowerTimer-dt);
+    const speed=4.25,oldX=paddle.position.x,oldY=paddle.position.y;
     let mx=0,my=0;
-    if(keys.ArrowLeft||keys.KeyA) mx-=1;
-    if(keys.ArrowRight||keys.KeyD) mx+=1;
-    if(keys.ArrowUp||keys.KeyW) my+=1;
-    if(keys.ArrowDown||keys.KeyS) my-=1;
-    if(mx||my) {
-      const len=Math.hypot(mx,my)||1;
-      playerPaddle.position.x += mx/len*speed*dt;
-      playerPaddle.position.y += my/len*speed*.86*dt;
-    } else if(pointerActive) {
-      playerPaddle.position.x=lerp(playerPaddle.position.x,pointerTarget.x,Math.min(1,dt*16));
-      playerPaddle.position.y=lerp(playerPaddle.position.y,pointerTarget.y,Math.min(1,dt*16));
-    }
-    playerPaddle.position.x=clamp(playerPaddle.position.x,-1.34,1.34);
-    playerPaddle.position.y=clamp(playerPaddle.position.y,1.02,2.32);
-    playerPaddleVelocity.set(
-      (playerPaddle.position.x-oldX)/Math.max(dt,.0001),
-      (playerPaddle.position.y-oldY)/Math.max(dt,.0001),
-      0
-    );
-    lastPlayerX=playerPaddle.position.x; lastPlayerY=playerPaddle.position.y;
-    updatePaddleTilt('player',playerPaddle,playerPaddleVelocity,dt,playerPowerTimer);
+    if(keys.ArrowLeft||keys.KeyA)mx-=1;if(keys.ArrowRight||keys.KeyD)mx+=1;
+    if(keys.ArrowUp||keys.KeyW)my+=1;if(keys.ArrowDown||keys.KeyS)my-=1;
+    if(side==='cpu'&&netRole==='guest')mx=-mx;
+    if(mx||my){const len=Math.hypot(mx,my)||1;paddle.position.x+=mx/len*speed*dt;paddle.position.y+=my/len*speed*.86*dt;}
+    else if(pointerActive){paddle.position.x=lerp(paddle.position.x,pointerTarget.x,Math.min(1,dt*16));paddle.position.y=lerp(paddle.position.y,pointerTarget.y,Math.min(1,dt*16));}
+    paddle.position.x=clamp(paddle.position.x,-1.34,1.34);paddle.position.y=clamp(paddle.position.y,1.02,2.32);
+    velocity.set((paddle.position.x-oldX)/Math.max(dt,.0001),(paddle.position.y-oldY)/Math.max(dt,.0001),0);
+    if(side==='player'){lastPlayerX=paddle.position.x;lastPlayerY=paddle.position.y;}else{lastCpuX=paddle.position.x;lastCpuY=paddle.position.y;}
+    updatePaddleTilt(side,paddle,velocity,dt,side==='player'?playerPowerTimer:cpuPowerTimer);
+  }
+  function updatePlayer(dt){updateHumanPaddle('player',playerPaddle,playerPaddleVelocity,dt);}
+  function updateGuestPaddle(dt){
+    updateHumanPaddle('cpu',cpuPaddle,cpuPaddleVelocity,dt);netInputAccumulator+=dt;
+    if(netInputAccumulator>=1/30){netInputAccumulator=0;sendNetInput(false);}
+  }
+  function updateRemotePaddle(dt){
+    cpuPowerTimer=Math.max(0,cpuPowerTimer-dt);
+    const oldX=cpuPaddle.position.x,oldY=cpuPaddle.position.y,blend=Math.min(1,dt*24);
+    cpuPaddle.position.x=lerp(cpuPaddle.position.x,netRemoteTarget.x,blend);
+    cpuPaddle.position.y=lerp(cpuPaddle.position.y,netRemoteTarget.y,blend);
+    cpuPaddleVelocity.set((cpuPaddle.position.x-oldX)/Math.max(dt,.0001),(cpuPaddle.position.y-oldY)/Math.max(dt,.0001),0);
+    lastCpuX=cpuPaddle.position.x;lastCpuY=cpuPaddle.position.y;updatePaddleTilt('cpu',cpuPaddle,cpuPaddleVelocity,dt,cpuPowerTimer);
   }
   function updateAI(dt) {
     cpuPowerTimer=Math.max(0,cpuPowerTimer-dt);
@@ -911,7 +984,7 @@
     if(gameState!=='playing' || pointerActive || e.isPrimary===false) return;
     if(e.pointerType==='mouse' && e.button!==0) return;
     e.preventDefault();
-    triggerPowerSwing('player');
+    triggerPowerSwing(netRole==='guest'?'cpu':'player');
     pointerActive=true;
     pointerPointerId=e.pointerId;
     // Relative drag: touching the screen does not teleport the paddle.
@@ -919,11 +992,11 @@
     pointerAnchor={
       x:e.clientX,
       y:e.clientY,
-      paddleX:playerPaddle.position.x,
-      paddleY:playerPaddle.position.y
+      paddleX:(netRole==='guest'?cpuPaddle:playerPaddle).position.x,
+      paddleY:(netRole==='guest'?cpuPaddle:playerPaddle).position.y
     };
-    pointerTarget.x=playerPaddle.position.x;
-    pointerTarget.y=playerPaddle.position.y;
+    pointerTarget.x=pointerAnchor.paddleX;
+    pointerTarget.y=pointerAnchor.paddleY;
     try { renderer.domElement.setPointerCapture(e.pointerId); } catch(error) {}
   }
   function onPointerMove(e) {
@@ -939,44 +1012,181 @@
   }
   function setPointerTarget(e) {
     const rect=renderer.domElement.getBoundingClientRect();
-    const width=Math.max(1,rect.width);
-    const height=Math.max(1,rect.height);
-    const dx=e.clientX-pointerAnchor.x;
-    const dy=e.clientY-pointerAnchor.y;
-    pointerTarget.x=clamp(pointerAnchor.paddleX+(dx/width)*POINTER_DRAG_X*paddleSensitivity,-1.34,1.34);
+    const width=Math.max(1,rect.width),height=Math.max(1,rect.height);
+    const dx=e.clientX-pointerAnchor.x,dy=e.clientY-pointerAnchor.y,viewDirection=netRole==='guest'?-1:1;
+    pointerTarget.x=clamp(pointerAnchor.paddleX+(dx/width)*POINTER_DRAG_X*paddleSensitivity*viewDirection,-1.34,1.34);
     pointerTarget.y=clamp(pointerAnchor.paddleY-(dy/height)*POINTER_DRAG_Y*paddleSensitivity,1.02,2.32);
   }
-  function animate() {
-    requestAnimationFrame(animate);
-    const frameDt=Math.min(clock.getDelta(),.05);
-    elapsed+=frameDt;
-    if(gameState==='playing') {
-      accumulator+=frameDt;
-      let steps=0;
-      while(accumulator>=FIXED_DT && steps<8) {
-        updatePlayer(FIXED_DT);
-        updateAI(FIXED_DT);
-        if(serveTimer>0) {
-          serveTimer-=FIXED_DT;
-          if(serveTimer<=0) beginRally();
-        }
-        updateBall(FIXED_DT);
-        accumulator-=FIXED_DT;
-        steps++;
-      }
-      // Avoid a spiral of death after a suspended or heavily throttled tab.
-      if(steps===8 && accumulator>=FIXED_DT) accumulator=0;
-    } else {
-      accumulator=0;
+  function updateNetworkVisuals(dt){
+    if(netRole!=='guest'||!netRenderTarget)return;
+    const a=Math.min(1,dt*22),t=netRenderTarget;
+    ball.position.lerp(t.ball.position,a);
+    ball.rotation.x=lerp(ball.rotation.x,t.ball.rx,a);ball.rotation.y=lerp(ball.rotation.y,t.ball.ry,a);ball.rotation.z=lerp(ball.rotation.z,t.ball.rz,a);
+    playerPaddle.position.x=lerp(playerPaddle.position.x,t.host.x,a);playerPaddle.position.y=lerp(playerPaddle.position.y,t.host.y,a);
+    playerPaddle.rotation.x=lerp(playerPaddle.rotation.x,t.host.rx,a);playerPaddle.rotation.y=lerp(playerPaddle.rotation.y,t.host.ry,a);playerPaddle.rotation.z=lerp(playerPaddle.rotation.z,t.host.rz,a);
+    if(!pointerActive&&!(keys.ArrowLeft||keys.ArrowRight||keys.ArrowUp||keys.ArrowDown||keys.KeyA||keys.KeyD||keys.KeyW||keys.KeyS)){
+      cpuPaddle.position.x=lerp(cpuPaddle.position.x,t.guest.x,Math.min(1,dt*5));cpuPaddle.position.y=lerp(cpuPaddle.position.y,t.guest.y,Math.min(1,dt*5));
     }
-    if(toastTimer>0) { toastTimer-=frameDt; if(toastTimer<=0) ui.toast.classList.remove('show'); }
-    if(!rallyActive && ball) ball.position.y=1.48+Math.sin(elapsed*2.1)*.025;
-    if(renderer) renderer.render(scene,camera);
+    cpuPaddle.rotation.x=lerp(cpuPaddle.rotation.x,t.guest.rx,a);cpuPaddle.rotation.y=lerp(cpuPaddle.rotation.y,t.guest.ry,a);cpuPaddle.rotation.z=lerp(cpuPaddle.rotation.z,t.guest.rz,a);
+    ballGlow.position.copy(ball.position);ballVelocity.set(t.ball.vx,t.ball.vy,t.ball.vz);ballSpin.set(t.ball.sx,t.ball.sy,t.ball.sz);
+    trailPositions.push(ball.position.clone());if(trailPositions.length>10)trailPositions.shift();trailLine.geometry.setFromPoints(trailPositions);
+  }
+  function sendNetInput(power=false){
+    if(netRole!=='guest'||!netChannel||!netChannel.open)return;
+    const queued=netChannel.dataChannel?Number(netChannel.dataChannel.bufferedAmount)||0:0;if(queued>24*1024)return;
+    try{netChannel.send({kind:'input',sequence:++netInputSequence,x:clamp(cpuPaddle.position.x,-1.34,1.34),y:clamp(cpuPaddle.position.y,1.02,2.32),power:!!power});}catch(error){}
+  }
+  function sendNetSnapshot(){
+    if(netRole!=='host'||!netChannel||!netChannel.open)return;
+    const queuedMessages=Number(netChannel.bufferSize)||0,queuedBytes=netChannel.dataChannel?Number(netChannel.dataChannel.bufferedAmount)||0:0;
+    if(queuedMessages>3||queuedBytes>64*1024)return;
+    const snapshot={kind:'state',state:gameState,playerScore,cpuScore,status:ui.status.textContent,rallyActive,serveTimer,lastHitter,
+      ball:{x:ball.position.x,y:ball.position.y,z:ball.position.z,vx:ballVelocity.x,vy:ballVelocity.y,vz:ballVelocity.z,
+        sx:ballSpin.x,sy:ballSpin.y,sz:ballSpin.z,rx:ball.rotation.x,ry:ball.rotation.y,rz:ball.rotation.z},
+      host:{x:playerPaddle.position.x,y:playerPaddle.position.y,rx:playerPaddle.rotation.x,ry:playerPaddle.rotation.y,rz:playerPaddle.rotation.z},
+      guest:{x:cpuPaddle.position.x,y:cpuPaddle.position.y,rx:cpuPaddle.rotation.x,ry:cpuPaddle.rotation.y,rz:cpuPaddle.rotation.z}};
+    try{netChannel.send(snapshot)}catch(error){}
+  }
+  function applyNetSnapshot(s){
+    if(netRole!=='guest'||!s||s.kind!=='state')return;
+    if(!s.ball||!s.host||!s.guest||![s.ball.x,s.ball.y,s.ball.z,s.ball.vx,s.ball.vy,s.ball.vz,s.host.x,s.host.y,s.guest.x,s.guest.y].every(Number.isFinite))return;
+    const first=!netRenderReady;
+    netRenderTarget={ball:{position:new THREE.Vector3(s.ball.x,s.ball.y,s.ball.z),vx:s.ball.vx,vy:s.ball.vy,vz:s.ball.vz,
+      sx:s.ball.sx||0,sy:s.ball.sy||0,sz:s.ball.sz||0,rx:s.ball.rx||0,ry:s.ball.ry||0,rz:s.ball.rz||0},
+      host:{x:s.host.x,y:s.host.y,rx:s.host.rx||0,ry:s.host.ry||0,rz:s.host.rz||0},
+      guest:{x:s.guest.x,y:s.guest.y,rx:s.guest.rx||0,ry:s.guest.ry||0,rz:s.guest.rz||0}};
+    netRenderReady=true;playerScore=s.playerScore|0;cpuScore=s.cpuScore|0;rallyActive=!!s.rallyActive;serveTimer=Math.max(0,Number(s.serveTimer)||0);
+    if(first){ball.position.copy(netRenderTarget.ball.position);ballVelocity.set(s.ball.vx,s.ball.vy,s.ball.vz);cpuPaddle.position.set(s.guest.x,s.guest.y,CPU_Z);playerPaddle.position.set(s.host.x,s.host.y,PLAYER_Z);}
+    updateScore();
+    let status=s.status||'PVP CONECTADO';
+    if(status==='SAQUE — QUIQUE NA SUA METADE')status='ADVERSÁRIO SACANDO';else if(status==='ADVERSÁRIO SACANDO')status='SUA VEZ DE SACAR';
+    else if(status==='PONTO SEU!')status='PONTO DO ADVERSÁRIO';else if(status==='PONTO DO CPU')status='PONTO SEU';
+    updateStatus(status);
+    if(s.state==='playing'){gameState='playing';ui.menu.classList.add('hidden');ui.pause.classList.add('hidden');ui.end.classList.add('hidden');}
+    else if(s.state==='paused'){gameState='paused';ui.menu.classList.add('hidden');ui.end.classList.add('hidden');ui.pause.classList.remove('hidden');updateStatus('O ANFITRIÃO PAUSOU A PARTIDA');}
+    else if(s.state==='ended'){
+      gameState='ended';const won=cpuScore>playerScore;
+      document.getElementById('endEyebrow').textContent=won?'VITÓRIA':'FIM DE JOGO';
+      document.getElementById('endTitle').innerHTML=won?'VOCÊ <span>VENCEU</span>':'BOA <span>PARTIDA</span>';
+      document.getElementById('endText').textContent=`Placar final: ${cpuScore} × ${playerScore}. ${won?'Excelente reflexo!':'Treine mais um pouco e tente novamente.'}`;
+      ui.menu.classList.add('hidden');ui.pause.classList.add('hidden');ui.end.classList.remove('hidden');
+    }
+    updateNetworkControls();updateOrientationUI();
+  }
+  function netStatusMessage(error){
+    const type=error&&error.type||'';
+    if(type==='peer-unavailable')return 'Não encontramos uma sala com esse PIN. Confira os três números.';
+    if(type==='unavailable-id')return 'Este PIN já está em uso. Vamos escolher outro.';
+    if(type==='browser-incompatible')return 'Este navegador não oferece suporte à conexão P2P.';
+    if(type==='network'||type==='server-error'||type==='socket-error'||type==='socket-closed')return 'O serviço de conexão está indisponível. Confira a internet.';
+    if(type==='webrtc')return 'Os aparelhos não conseguiram criar a conexão direta. Tente outra rede.';
+    return 'Não foi possível conectar. Tente novamente.';
+  }
+  function handleNetPeerError(error){
+    if(!netRole)return;
+    if(netRole==='guest'&&error&&error.type==='peer-unavailable'){
+      clearTimeout(netConnectTimer);netConnectTimer=null;leaveNet();showPvpPanel(true);
+      document.getElementById('pvpInitialActions').hidden=true;document.getElementById('pvpJoinPanel').hidden=false;setPvpStatus(netStatusMessage(error));return;
+    }
+    if(error&&error.type==='unavailable-id')return;setPvpStatus(netStatusMessage(error));
+  }
+  function openNetPeer(id){
+    return new Promise((resolve,reject)=>{
+      let settled=false,peer;const timer=setTimeout(()=>{if(settled)return;settled=true;try{peer&&peer.destroy()}catch(e){}reject(new Error('timeout'));},12000);
+      try{peer=new Peer(id,{debug:0});}catch(e){clearTimeout(timer);reject(e);return;}
+      peer.on('open',()=>{if(settled)return;settled=true;clearTimeout(timer);resolve(peer);});
+      peer.on('error',e=>{if(settled){handleNetPeerError(e);return;}settled=true;clearTimeout(timer);try{peer.destroy()}catch(x){}reject(e);});
+    });
+  }
+  function randomNetPin(){
+    const bytes=new Uint32Array(1);if(window.crypto&&crypto.getRandomValues)crypto.getRandomValues(bytes);else bytes[0]=Math.floor(Math.random()*0xffffffff);
+    return String(bytes[0]%1000).padStart(3,'0');
+  }
+  function setupNetConnection(connection){
+    netChannel=connection;
+    connection.on('open',()=>{clearTimeout(netConnectTimer);netConnectTimer=null;
+      if(netRole==='host'){clearTimeout(netRoomTimer);netRoomTimer=null;setPvpStatus('Jogador conectado! Preparando a partida.');startMatch();}
+      else if(netRole==='guest')setPvpStatus('Conectado! Recebendo o estado da partida...');
+    });
+    connection.on('data',m=>{
+      if(!m||typeof m!=='object')return;
+      if(netRole==='host'&&m.kind==='input'){
+        if(!Number.isSafeInteger(m.sequence)||m.sequence<=netRemoteSequence||!Number.isFinite(m.x)||!Number.isFinite(m.y))return;
+        netRemoteSequence=m.sequence;netRemoteTarget.x=clamp(m.x,-1.34,1.34);netRemoteTarget.y=clamp(m.y,1.02,2.32);
+        if(m.power===true)triggerPowerSwing('cpu');
+      }else if(netRole==='guest'&&m.kind==='state')applyNetSnapshot(m);
+    });
+    connection.on('close',()=>{
+      if(!netRole)return;const oldRole=netRole;leaveNet();gameState='ended';rallyActive=false;
+      document.getElementById('endEyebrow').textContent='CONEXÃO ENCERRADA';document.getElementById('endTitle').innerHTML='SALA <span>ENCERRADA</span>';
+      document.getElementById('endText').textContent='A conexão com o outro jogador foi encerrada. Volte ao menu para criar uma nova sala.';
+      ui.menu.classList.add('hidden');ui.pause.classList.add('hidden');ui.end.classList.remove('hidden');
+      updateStatus(oldRole==='host'?'O OUTRO JOGADOR SAIU':'CONEXÃO COM O ANFITRIÃO PERDIDA');updateNetworkControls();
+    });
+    connection.on('error',()=>{if(netRole)setPvpStatus('A conexão foi interrompida. Confira a rede.');});
+  }
+  async function createPvpRoom(){
+    if(!window.Peer){setPvpStatus('O módulo de conexão não carregou. Atualize a página.');return;}
+    enterImmersiveMode();leaveNet();netRole='host';updateNetworkControls();updateScore();updateCameraSide();
+    document.getElementById('pvpInitialActions').hidden=true;document.getElementById('pvpHostPanel').hidden=false;document.getElementById('pvpJoinPanel').hidden=true;
+    setPvpStatus('Reservando uma sala.');let peer=null,pin='';
+    for(let attempt=0;attempt<18;attempt++){
+      const candidate=randomNetPin();
+      try{peer=await openNetPeer(NET_PEER_PREFIX+candidate);pin=candidate;break;}
+      catch(e){if(netRole!=='host')return;if(e&&e.type==='unavailable-id')continue;
+        setPvpStatus(e&&e.message==='timeout'?'O serviço demorou para responder. Tente novamente.':netStatusMessage(e));
+        leaveNet();document.getElementById('pvpInitialActions').hidden=false;document.getElementById('pvpHostPanel').hidden=true;return;}
+    }
+    if(netRole!=='host'){try{peer&&peer.destroy()}catch(e){}return;}
+    if(!peer){setPvpStatus('Não foi possível reservar uma sala.');leaveNet();document.getElementById('pvpInitialActions').hidden=false;document.getElementById('pvpHostPanel').hidden=true;return;}
+    netPeer=peer;netRoomCode=pin;document.getElementById('pvpRoomCode').textContent=pin;setPvpStatus('Sala pronta. Compartilhe o PIN e aguarde o outro jogador.');
+    peer.on('connection',c=>{if(netRole!=='host'||netChannel){c.close();return;}setupNetConnection(c);});
+    peer.on('error',handleNetPeerError);
+    netRoomTimer=setTimeout(()=>{if(netRole==='host'&&!netChannel){leaveNet();showPvpPanel(true);setPvpStatus('A sala expirou. Crie outra quando quiser.');}},180000);
+  }
+  function joinPvpRoom(){
+    const pin=document.getElementById('pvpPinInput').value.replace(/\D/g,'').slice(0,3);
+    document.getElementById('pvpPinInput').value=pin;
+    if(!/^\d{3}$/.test(pin)){setPvpStatus('Digite os três números do PIN.');return;}
+    if(!window.Peer){setPvpStatus('O módulo de conexão não carregou. Atualize a página.');return;}
+    enterImmersiveMode();leaveNet();netRole='guest';gameState='connecting';updateNetworkControls();updateScore();updateCameraSide();
+    document.getElementById('pvpInitialActions').hidden=true;document.getElementById('pvpJoinPanel').hidden=true;document.getElementById('pvpHostPanel').hidden=true;
+    setPvpStatus('Procurando a sala.');
+    try{netPeer=new Peer({debug:0});}catch(e){setPvpStatus('Não foi possível iniciar a conexão.');leaveNet();return;}
+    netPeer.on('error',handleNetPeerError);
+    netPeer.on('open',()=>{if(netRole!=='guest')return;const c=netPeer.connect(NET_PEER_PREFIX+pin,{reliable:true,serialization:'json'});setupNetConnection(c);});
+    clearTimeout(netConnectTimer);netConnectTimer=setTimeout(()=>{if(netRole==='guest'&&(!netChannel||!netChannel.open)){
+      leaveNet();showPvpPanel(true);document.getElementById('pvpInitialActions').hidden=true;document.getElementById('pvpJoinPanel').hidden=false;setPvpStatus('A conexão demorou. Confira o PIN e tente novamente.');
+    }},18000);
+  }
+  function leaveNet(){
+    clearTimeout(netRoomTimer);netRoomTimer=null;clearTimeout(netConnectTimer);netConnectTimer=null;
+    const ch=netChannel,peer=netPeer;netRole=null;netChannel=null;netPeer=null;netRoomCode='';
+    netRenderTarget=null;netRenderReady=false;netRemoteSequence=0;netInputSequence=0;netInputAccumulator=0;
+    try{if(ch)ch.close()}catch(e){}try{if(peer&&!peer.destroyed)peer.destroy()}catch(e){}
+    updateNetworkControls();updateScore();updateCameraSide();
+  }
+  function exitNetworkMatch(){if(netRole)leaveNet();returnToMainMenu();}
+  function animate(){
+    requestAnimationFrame(animate);const frameDt=Math.min(clock.getDelta(),.05);elapsed+=frameDt;
+    if(gameState==='playing'&&netRole==='guest'){updateGuestPaddle(frameDt);updateNetworkVisuals(frameDt);accumulator=0;}
+    else if(gameState==='playing'){
+      accumulator+=frameDt;let steps=0;
+      while(accumulator>=FIXED_DT&&steps<8){
+        updatePlayer(FIXED_DT);
+        if(netRole==='host')updateRemotePaddle(FIXED_DT);else updateAI(FIXED_DT);
+        if(serveTimer>0){serveTimer-=FIXED_DT;if(serveTimer<=0)beginRally();}
+        updateBall(FIXED_DT);accumulator-=FIXED_DT;steps++;
+      }
+      if(steps===8&&accumulator>=FIXED_DT)accumulator=0;
+      if(netRole==='host'){netSnapshotAccumulator+=frameDt;if(netSnapshotAccumulator>=1/30){netSnapshotAccumulator=0;sendNetSnapshot();}}
+    }else{accumulator=0;if(netRole==='guest')updateNetworkVisuals(frameDt);}
+    if(toastTimer>0){toastTimer-=frameDt;if(toastTimer<=0)ui.toast.classList.remove('show');}
+    if(!rallyActive&&ball&&netRole!=='guest')ball.position.y=1.48+Math.sin(elapsed*2.1)*.025;
+    if(renderer)renderer.render(scene,camera);
   }
 
-  function returnToLibrary() {
-    window.location.assign(new URL('./index.html', window.location.href).href);
-  }
+  function returnToLibrary(){if(netRole)leaveNet();window.location.assign(new URL('./index.html',window.location.href).href);}
 
   function updateSensitivityControls(value=paddleSensitivity) {
     const numeric = Number(value);
@@ -1002,9 +1212,25 @@
   document.getElementById('againBtn').addEventListener('click',startMatch);
   document.getElementById('restartBtn').addEventListener('click',startMatch);
   document.getElementById('resumeBtn').addEventListener('click',resumeGame);
-  document.getElementById('menuBtn').addEventListener('click',()=>{
-    gameState='menu'; ui.end.classList.add('hidden'); ui.menu.classList.remove('hidden');
-    playerScore=0; cpuScore=0; updateScore(); resetBallPosition(); updateStatus('PRONTO PARA JOGAR');
+  document.getElementById('menuBtn').addEventListener('click',returnToMainMenu);
+  document.getElementById('leaveNetBtn').addEventListener('click',exitNetworkMatch);
+  document.getElementById('pvpOpenBtn').addEventListener('click',()=>showPvpPanel(true));
+  document.getElementById('pvpBackBtn').addEventListener('click',()=>showPvpPanel(false));
+  document.getElementById('createPvpRoomBtn').addEventListener('click',createPvpRoom);
+  document.getElementById('openJoinPvpBtn').addEventListener('click',()=>{
+    document.getElementById('pvpInitialActions').hidden=true;document.getElementById('pvpJoinPanel').hidden=false;
+    setPvpStatus('Digite o PIN de três números da outra pessoa.');document.getElementById('pvpPinInput').focus();
+  });
+  document.getElementById('connectPvpBtn').addEventListener('click',joinPvpRoom);
+  document.getElementById('pvpPinInput').addEventListener('input',e=>{e.target.value=e.target.value.replace(/\D/g,'').slice(0,3);});
+  document.getElementById('pvpPinInput').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();joinPvpRoom();}});
+  document.getElementById('cancelPvpJoinBtn').addEventListener('click',()=>{
+    document.getElementById('pvpInitialActions').hidden=false;document.getElementById('pvpJoinPanel').hidden=true;setPvpStatus('Crie uma sala ou entre com o PIN de outra pessoa.');
+  });
+  document.getElementById('cancelPvpHostBtn').addEventListener('click',()=>{leaveNet();showPvpPanel(true);setPvpStatus('Sala cancelada.');});
+  document.getElementById('copyPvpPinBtn').addEventListener('click',async()=>{
+    try{await navigator.clipboard.writeText(netRoomCode);setPvpStatus('PIN copiado. Envie para o outro jogador.');}
+    catch(e){setPvpStatus('PIN: '+netRoomCode+' — copie o código exibido acima.');}
   });
   document.getElementById('pauseBtn').addEventListener('click',()=>{
     if(gameState==='playing') pauseGame(); else if(gameState==='paused') resumeGame();
@@ -1025,8 +1251,8 @@
   window.addEventListener('keydown',e=>{
     if(['ArrowUp','ArrowDown','ArrowLeft','ArrowRight','Space'].includes(e.code)) e.preventDefault();
     keys[e.code]=true;
-    if(e.code==='Space' && gameState==='playing' && !e.repeat) triggerPowerSwing('player');
-    if(e.code==='Escape' && gameState==='playing') pauseGame();
+    if(e.code==='Space'&&gameState==='playing'&&!e.repeat)triggerPowerSwing(netRole==='guest'?'cpu':'player');
+    if(e.code==='Escape'&&gameState==='playing'&&netRole!=='guest')pauseGame();
     if((e.code==='Enter'||e.code==='Space') && gameState==='menu') startMatch();
     if((e.code==='Enter'||e.code==='Space') && gameState==='paused') resumeGame();
   });
