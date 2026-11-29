@@ -141,6 +141,7 @@
 <script>
 (() => {
   const APP_VERSION = "2026.11.29.3";
+  window.KAIO_APP_VERSION = APP_VERSION;
   const appRoot = new URL("./", window.location.href);
   let checking = false;
   let redirecting = false;
@@ -263,7 +264,7 @@
 
         const link = document.createElement("a");
         link.className = "play";
-        link.href = game.file + "?v=" + encodeURIComponent(APP_VERSION);
+        link.href = game.file + "?v=" + encodeURIComponent(window.KAIO_APP_VERSION);
         link.textContent = "Jogar agora →";
         link.setAttribute("aria-label", "Jogar " + game.title);
 
