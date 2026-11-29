@@ -967,11 +967,16 @@ document.addEventListener('visibilitychange',()=>{
 });
 
 
+/* ---------- diagnóstico de desempenho opcional ---------- */
+const perfDebug=new URLSearchParams(location.search).get('debug')==='perf';
+let perfPanel=null,perfFrameEMA=16.7,perfUpdateEMA=0,perfRenderEMA=0,perfLastReport=0;
+if(perfDebug){perfPanel=document.createElement('pre');perfPanel.style.cssText='position:fixed;z-index:9999;right:10px;bottom:10px;max-width:min(360px,90vw);margin:0;padding:10px 12px;border:1px solid #65a9ff;border-radius:9px;background:#101722ed;color:#d9ecff;font:11px/1.5 ui-monospace,monospace;white-space:pre-wrap;pointer-events:none';perfPanel.textContent='Coletando métricas…';document.body.appendChild(perfPanel);}
 /* ---------- loop ---------- */
 const clock=new THREE.Clock();let lastHud='',lastCameraFov=-1;
 let slowFrameEMA=16.7,qualityFrameCounter=0;
 function tick(){
  requestAnimationFrame(tick);
+ const frameStart=performance.now();
  const rawDt=clock.getDelta(),dt=Math.min(rawDt,.05);
  /* Limita o delta autoritativo para evitar saltos grandes após frames lentos.
     O excedente é descartado: acumular atraso indefinidamente faria a partida
@@ -1087,7 +1092,14 @@ function tick(){
  /* hud */
  const h=mpActive()&&mpPlayers?'P'+(mpPlayers[localPlayerIndex()]?.coins||0)+'  VS  P'+(mpPlayers[1-localPlayerIndex()]?.coins||0):'HI '+pad(best)+' '+pad(score())+'|● '+bankCoins;
  if(h!==lastHud){lastHud=h;if(mpActive())$('#sc').textContent=h;else{const a=h.split('|');$('#sc').textContent=a[0];$('#coins').textContent=a[1]}}
+ const updateEnd=performance.now();
  R.render(scene,cam);
+ const frameEnd=performance.now();
+ if(perfDebug&&perfPanel){
+  const frameMs=frameEnd-frameStart,updateMs=updateEnd-frameStart,renderMs=frameEnd-updateEnd;
+  perfFrameEMA=perfFrameEMA*.85+frameMs*.15;perfUpdateEMA=perfUpdateEMA*.85+updateMs*.15;perfRenderEMA=perfRenderEMA*.85+renderMs*.15;
+  if(frameEnd-perfLastReport>250){perfLastReport=frameEnd;const dc=netChannel&&netChannel.dataChannel?netChannel.dataChannel.bufferedAmount:0,info=R.info.render;perfPanel.textContent=['DINO RUSH · PERF','Papel: '+(netRole||'solo')+' | Estado: '+state,'FPS aprox.: '+(1000/Math.max(1,perfFrameEMA)).toFixed(1),'Frame: '+perfFrameEMA.toFixed(1)+' ms','Atualização: '+perfUpdateEMA.toFixed(1)+' ms','Renderização: '+perfRenderEMA.toFixed(1)+' ms','Draw calls: '+info.calls+' | Triângulos: '+info.triangles,'Objetos: '+scene.children.length+' | Buffer RTC: '+Math.round(dc/1024)+' KB'].join('\\n');}
+ }
 }
 tick();
 </script>
