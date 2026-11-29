@@ -109,6 +109,7 @@ canvas{display:block;width:100%;height:100%}
         </div>
         <div id="netReader" hidden></div>
         <textarea id="netManualInput" placeholder="Alternativa: cole aqui o código recebido por outro aparelho..." aria-label="Código de conexão" hidden></textarea>
+        <button id="netCopyBtn" class="alt" hidden>Copiar código de conexão</button>
         <div id="netInitialButtons" class="menu-actions">
           <button id="netCreateBtn">Criar partida</button>
           <button id="netJoinBtn" class="gold">Entrar em partida</button>
@@ -269,7 +270,7 @@ function netStatus(message){$('netStatus').textContent=message}
 function showNetMenu(){
   showOverlay('Multiplayer pela rede Wi-Fi','Conecte os dois celulares à mesma rede. O pareamento será feito por QR Code, sem servidor de jogo.','netActions');
   $('netInitialButtons').hidden=false;$('netFlowButtons').hidden=true;
-  $('netQrBox').hidden=true;$('netReader').hidden=true;$('netManualInput').hidden=true;
+  $('netQrBox').hidden=true;$('netReader').hidden=true;$('netManualInput').hidden=true;$('netCopyBtn').hidden=true;
   $('netManualInput').value='';netStatus('Escolha criar uma partida ou entrar em uma sala existente.');
 }
 function waitForIce(pc,timeout=12000){
@@ -322,15 +323,16 @@ function displayNetQr(code,caption){
   $('netQrOutput').replaceChildren();
   $('netQrBox').hidden=false;
   $('netQrCaption').textContent=caption;
-  if(!window.QRCode)throw new Error('A biblioteca de QR Code não carregou. Use a opção de copiar/colar o código.');
+  $('netManualInput').hidden=false;
+  $('netManualInput').value=code;
+  $('netCopyBtn').hidden=false;
+  if(!window.QRCode)throw new Error('A biblioteca de QR Code não carregou. O código de conexão está disponível no campo para copiar manualmente.');
   try{
     new QRCode($('netQrOutput'),{text:code,width:240,height:240,colorDark:'#101827',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.L});
   }catch(error){
     $('netQrBox').hidden=true;
     throw new Error('O convite ficou grande demais para um QR Code. Use copiar/colar o código manualmente.');
   }
-  $('netManualInput').hidden=false;
-  $('netManualInput').value=code;
 }
 async function stopNetScanner(){
   if(!netScanner)return;
@@ -610,6 +612,16 @@ $('netMenu').addEventListener('click',showNetMenu);
 $('netCreateBtn').addEventListener('click',createNetRoom);
 $('netJoinBtn').addEventListener('click',joinNetRoom);
 $('netScanBtn').addEventListener('click',startNetScanner);
+$('netCopyBtn').addEventListener('click',async()=>{
+  const value=$('netManualInput').value;
+  try{
+    await navigator.clipboard.writeText(value);
+    netStatus('Código copiado. Envie-o ao outro celular e cole no campo de conexão.');
+  }catch(error){
+    $('netManualInput').focus();$('netManualInput').select();
+    netStatus('Selecione e copie o código que está no campo.');
+  }
+});
 $('netApplyBtn').addEventListener('click',async()=>{
   const code=$('netManualInput').value.trim();
   if(!code){netStatus('Cole primeiro o código recebido.');return}
