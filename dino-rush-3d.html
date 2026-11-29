@@ -1031,8 +1031,8 @@ const clock=new THREE.Clock();let lastHud='',lastCameraFov=-1;
 let slowFrameEMA=16.7,qualityFrameCounter=0;
 function applyRenderQualityProfile(){
  const hostProfile=netRole==='host';
- const profileMax=hostProfile?(isTouchDevice?.85:1.0):maxRenderScale;
- const profileMin=hostProfile?.55:.65;
+ const profileMax=hostProfile?(isTouchDevice ? 0.85 : 1.0):maxRenderScale;
+ const profileMin=hostProfile ? 0.55 : 0.65;
  const next=Math.max(profileMin,Math.min(profileMax,renderScale));
  if(Math.abs(next-renderScale)>.001){renderScale=next;R.setPixelRatio(renderScale);}
 }
@@ -1055,9 +1055,9 @@ function tick(){
   const profileMax=hostProfile?(isTouchDevice?.85:1.0):maxRenderScale;
   const profileMin=hostProfile?.55:.65;
   const downThreshold=hostProfile?19:24;
-  const recoveryThreshold=hostProfile?15.5:17;
-  const downStep=hostProfile?.12:.08;
-  const recoveryStep=hostProfile?.015:.025;
+  const recoveryThreshold=hostProfile ? 17.2 : 17;
+  const downStep=hostProfile ? 0.12 : 0.08
+  const recoveryStep=hostProfile ? 0.02 : 0.025
   if(renderScale>profileMax){
    renderScale=profileMax;
    R.setPixelRatio(renderScale);
