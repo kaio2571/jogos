@@ -316,9 +316,14 @@ canvas{display:block;width:100%;height:100%}
   @keyframes rotate-phone{0%,20%{transform:rotate(-45deg)}70%,100%{transform:rotate(45deg)}}
 }
 
+
+.library-link{position:fixed;z-index:40;top:calc(env(safe-area-inset-top,0px) + 54px);left:12px;display:inline-flex;align-items:center;justify-content:center;min-height:36px;padding:8px 12px;border:1px solid rgba(94,234,212,.32);border-radius:11px;background:rgba(11,16,32,.84);color:var(--fg);font:700 12px system-ui,sans-serif;text-decoration:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent;backdrop-filter:blur(10px)}
+.library-link:active{background:rgba(94,234,212,.18)}
+
 </style>
 </head>
 <body>
+<a class="library-link" href="./" aria-label="Voltar à biblioteca de jogos">← Biblioteca</a>
 <div id="app" class="m2">
   <div id="hud">
     <div class="stat"><span id="ll"></span><b id="lv">0</b><i id="ls"></i></div>
