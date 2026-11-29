@@ -790,7 +790,6 @@ function applyMpSnapshot(m){
  if(!mpPlayers){reset();mpPlayers=snapshot.players.map(p=>({...p}));rivalDino.visible=true;rivalShadow.visible=true;mDinoSkin.color.set(0x2587ff);}
  mpTargetPlayers=snapshot.players.map(p=>({...p}));dist=snapshot.dist;speed=snapshot.speed;
  if(snapshot.biome!==activeBiomeIndex)setBiome(snapshot.biome,false);
- syncGuestObjects(snapshot);
  const local=snapshot.players[1];if(local.coins>mpGuestCoins){const earned=local.coins-mpGuestCoins;bankCoins+=earned;saveBank();mpGuestCoins=local.coins;}
  if(snapshot.state==='over'){finishMultiplayer(snapshot.winner,snapshot.winner===localPlayerIndex()?'Você venceu! O rival foi eliminado.':'Você foi eliminado. O rival sobreviveu.',false);return;}
  if(snapshot.state==='paused'){if(state!=='paused')show('Partida pausada','O anfitrião pausou a corrida. Aguarde a retomada.','Aguardando');state='paused';}
@@ -803,6 +802,8 @@ function interpolateMpSnapshots(){
  let a=mpSnapshotBuffer[0],b=latest;
  for(let i=1;i<mpSnapshotBuffer.length;i++){if(mpSnapshotBuffer[i].simTime>=renderTime){a=mpSnapshotBuffer[i-1];b=mpSnapshotBuffer[i];break;}}
  const span=b.simTime-a.simTime,alpha=span>0?Math.max(0,Math.min(1,(renderTime-a.simTime)/span)):1,lerp=(x,y)=>x+(y-x)*alpha;
+ const renderObjects={obs:[...new Map([...a.obs,...b.obs].map(o=>[o.id,o])).values()],coins:[...new Map([...a.coins,...b.coins].map(c=>[c.id,c])).values()]};
+ syncGuestObjects(renderObjects);
  for(let i=0;i<2;i++){const p=mpPlayers[i],pa=a.players[i],pb=b.players[i];if(!p||!pa||!pb)continue;p.x=lerp(pa.x,pb.x);p.y=lerp(pa.y,pb.y);p.lane=alpha<.5?pa.lane:pb.lane;p.slide=lerp(pa.slide,pb.slide);p.alive=alpha<.5?pa.alive:pb.alive;p.coins=pb.coins;}
  const entity=(listA,listB,id)=>{const va=listA.find(v=>v.id===id),vb=listB.find(v=>v.id===id);if(va&&vb)return {x:lerp(va.x,vb.x),y:lerp(va.y??0,vb.y??0),z:lerp(va.z,vb.z)};return vb||va;};
  for(const o of obs){const v=entity(a.obs,b.obs,o.id);if(v){o.m.position.x=v.x;o.m.position.z=v.z;}}
