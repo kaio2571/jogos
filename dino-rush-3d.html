@@ -849,6 +849,8 @@ function sendMpPresence(){
  if(dc&&Number(dc.bufferedAmount)>8*1024)return;
  try{netChannel.send({kind:'presence',seq:++mpGuestPresenceSeq,heartbeat:true,lane:p.lane,x:p.x,y:p.y,slide:p.slide,alive:p.alive});}catch(e){}
 }
+/* Heartbeat continua durante pausa; não depende do estado visual da corrida. */
+setInterval(()=>{if(netRole==='guest')sendMpPresence();},50);
 
 const MP_PROTOCOL_VERSION=2;
 function mpSnapshot(){
@@ -1125,7 +1127,6 @@ function tick(){
   interpolateMpSnapshots();
   const guest=mpPlayers[1];
   if(guest&&guest.alive){guest.x+=((guest.lane-1)*LW-guest.x)*Math.min(1,14*dt);guest.vy=(guest.vy||0)-34*dt;guest.y+=guest.vy*dt;if(guest.y<=0){guest.y=0;guest.vy=0;}if(guest.slide>0)guest.slide=Math.max(0,guest.slide-dt);}
-  mpGuestPresenceTimer+=dt;if(mpGuestPresenceTimer>=.05){mpGuestPresenceTimer%=.05;sendMpPresence();}
   for(const coin of coins)coin.rotation.y+=dt*5;
   /* Entidades de jogo vêm exclusivamente dos snapshots interpolados.
      Elementos decorativos acompanham a mesma velocidade do mundo. */
