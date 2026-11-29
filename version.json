@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.35",
+  "version": "2026.11.29.36",
   "updatedAt": "2026-11-29",
-  "reason": "full-game-audit-fixes-simulation-timing-and-shared-geometry-lifecycle"
+  "reason": "multiplayer-timestamped-snapshot-interpolation"
 }
