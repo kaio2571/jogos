@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.19",
+  "version": "2026.11.29.20",
   "updatedAt": "2026-11-29",
-  "reason": "rally-pvp-join-cancel-and-mobile-ui"
+  "reason": "rally-pvp-host-authoritative-pause-guard"
 }
