@@ -578,10 +578,13 @@ for(let i=0;i<22;i++){
  addPine(side(),z-visualRandom()*4,.75+visualRandom()*.8);
  addVolcanoRock(side(),z-visualRandom()*5,.55+visualRandom()*.75);
 }
+let hostVisualBudget=false;
 function applyBiomeScenery(){
- deco.forEach(o=>o.visible=activeBiomeIndex===0);
- biomeScenery.forEach((set,i)=>set.forEach(o=>o.visible=activeBiomeIndex===i+1));
- markers.forEach(o=>o.visible=activeBiomeIndex===0||activeBiomeIndex===1);
+ /* LOD econômico exclusivo do anfitrião: reduz draw calls sem tocar na pista,
+    nos obstáculos, nas moedas ou nos jogadores da simulação autoritativa. */
+ deco.forEach((o,i)=>o.visible=activeBiomeIndex===0&&(!hostVisualBudget||i%2===0));
+ biomeScenery.forEach((set,i)=>set.forEach((o,j)=>o.visible=activeBiomeIndex===i+1&&(!hostVisualBudget||j%2===0)));
+ markers.forEach((o,i)=>o.visible=(activeBiomeIndex===0||activeBiomeIndex===1)&&(!hostVisualBudget||i%2===0));
 }
 /* paredões e montanhas em camadas para dar profundidade */
 const ridges=[];
@@ -1035,6 +1038,10 @@ function applyRenderQualityProfile(){
  const profileMin=hostProfile ? 0.55 : 0.65;
  const next=Math.max(profileMin,Math.min(profileMax,renderScale));
  if(Math.abs(next-renderScale)>.001){renderScale=next;R.setPixelRatio(renderScale);}
+ hostVisualBudget=hostProfile;
+ applyBiomeScenery();
+ clouds.forEach((cloud,i)=>cloud.visible=!hostProfile||i%2===0);
+ if(ridges[2])ridges[2].visible=!hostProfile;
 }
 function tick(){
  requestAnimationFrame(tick);
