@@ -1,0 +1,24 @@
+{
+  "id": "./ping-pong-3d.html",
+  "name": "RALLY — Ping Pong 3D",
+  "short_name": "RALLY",
+  "description": "Tênis de mesa 3D com controles por toque e orientação horizontal.",
+  "start_url": "./ping-pong-3d.html?launch=installed",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "landscape",
+  "background_color": "#07111f",
+  "theme_color": "#07111f",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
