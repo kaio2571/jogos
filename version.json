@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.30",
+  "version": "2026.11.29.31",
   "updatedAt": "2026-11-29",
-  "reason": "fix-dino-multiplayer-stutter-and-camera"
+  "reason": "fix-dino-menu-button-spacing"
 }
