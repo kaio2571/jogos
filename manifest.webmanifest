@@ -1,0 +1,24 @@
+{
+  "id": "./cobrinha-3d.html",
+  "name": "Cobrinha 3D",
+  "short_name": "Cobrinha 3D",
+  "description": "Jogo de cobrinha 3D com multiplayer local.",
+  "start_url": "./cobrinha-3d.html?launch=installed",
+  "scope": "./",
+  "display": "fullscreen",
+  "display_override": [
+    "fullscreen",
+    "standalone"
+  ],
+  "orientation": "landscape",
+  "background_color": "#0b1020",
+  "theme_color": "#0b1020",
+  "icons": [
+    {
+      "src": "./icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
