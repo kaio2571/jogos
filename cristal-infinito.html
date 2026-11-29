@@ -108,13 +108,13 @@ body{background:radial-gradient(ellipse at 50% 38%,var(--bg2),var(--bg1) 72%);co
   <div id="progress-wrap"><div id="progress"></div></div>
   <div id="combo"></div>
   <div id="hud-tools">
-    <button id="sound" class="hud-control" type="button" title="Ativar ou desativar efeitos sonoros" aria-label="Ativar efeitos sonoros" aria-pressed="false">
+    <button id="sound" class="hud-control" type="button" title="Ativar ou desativar efeitos sonoros" aria-label="Desativar efeitos sonoros" aria-pressed="true">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 5 6 9H3v6h3l5 4z"/><path d="M15.5 8.5a5 5 0 0 1 0 7"/><path d="M18.5 5.5a9 9 0 0 1 0 13"/></svg>
-      <span class="button-label">Efeitos: off</span>
+      <span class="button-label">Efeitos: on</span>
     </button>
-    <button id="music" class="hud-control" type="button" title="Ativar ou desativar música ambiente" aria-label="Ativar música ambiente" aria-pressed="false">
+    <button id="music" class="hud-control" type="button" title="Ativar ou desativar música ambiente" aria-label="Desativar música ambiente" aria-pressed="true">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>
-      <span class="button-label">Música: off</span>
+      <span class="button-label">Música: on</span>
     </button>
     <button id="reset" class="hud-control" type="button" title="Reiniciar progresso">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 2.64-6.36L3 8"/><path d="M3 3v5h5"/></svg>
@@ -187,7 +187,7 @@ function fit(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;R
 new ResizeObserver(fit).observe(stage);fit();
 
 /* ---------- jogo ---------- */
-let pop=0,spin=0,combo=0,lastHit=0,comboTimer=0,clicks=0,soundOn=false,musicOn=false,audioCtx=null,musicTimer=null,musicStep=0;
+let pop=0,spin=0,combo=0,lastHit=0,comboTimer=0,clicks=0,soundOn=true,musicOn=true,audioCtx=null,musicTimer=null,musicStep=0;
 const melody=[261.63,329.63,392.00,493.88,392.00,329.63,293.66,349.23,440.00,523.25,440.00,349.23];
 function musicNote(freq,duration=1.15){
  if(!audioCtx)return;
@@ -255,6 +255,32 @@ rb.onclick=()=>{if(!armed){armed=1;resetLabel.textContent='Confirmar?';rb.title=
  else{S={score:0,total:0,lv:[0,0,0,0]};combo=0;eraIndex=0;armed=0;resetLabel.textContent='Reiniciar';rb.title='Reiniciar progresso';visuals();save();updShop();updateEra();toast('Uma nova jornada começa...')}};
 $('#sound').onclick=()=>{soundOn=!soundOn;$('#sound .button-label').textContent=soundOn?'Efeitos: on':'Efeitos: off';$('#sound').setAttribute('aria-pressed',String(soundOn));$('#sound').setAttribute('aria-label',soundOn?'Desativar efeitos sonoros':'Ativar efeitos sonoros');tone(720)};
 $('#music').onclick=()=>{musicOn=!musicOn;if(musicOn)startMusic();else stopMusic();$('#music .button-label').textContent=musicOn?'Música: on':'Música: off';$('#music').setAttribute('aria-pressed',String(musicOn));$('#music').setAttribute('aria-label',musicOn?'Desativar música ambiente':'Ativar música ambiente')};
+
+/* Áudio ligado por padrão. Navegadores que bloqueiam autoplay liberam o som
+   no primeiro toque/tecla do usuário, sem exigir um clique nos controles. */
+function syncAudioButtons(){
+ const sound=$('#sound'),music=$('#music');
+ sound.querySelector('.button-label').textContent=soundOn?'Efeitos: on':'Efeitos: off';
+ sound.setAttribute('aria-pressed',String(soundOn));
+ sound.setAttribute('aria-label',soundOn?'Desativar efeitos sonoros':'Ativar efeitos sonoros');
+ music.querySelector('.button-label').textContent=musicOn?'Música: on':'Música: off';
+ music.setAttribute('aria-pressed',String(musicOn));
+ music.setAttribute('aria-label',musicOn?'Desativar música ambiente':'Ativar música ambiente');
+}
+function unlockAudio(){
+ try{
+  audioCtx=audioCtx||new(window.AudioContext||window.webkitAudioContext)();
+  const resumed=audioCtx.resume();
+  if(resumed&&typeof resumed.catch==='function')resumed.catch(()=>{});
+  if(musicOn)startMusic();
+ }catch(e){}
+ window.removeEventListener('pointerdown',unlockAudio,true);
+ window.removeEventListener('keydown',unlockAudio,true);
+}
+syncAudioButtons();
+startMusic();
+window.addEventListener('pointerdown',unlockAudio,{once:true,capture:true});
+window.addEventListener('keydown',unlockAudio,{once:true,capture:true});
 
 /* loop */
 const clock=new THREE.Clock(),hs=$('#score');let acc=0;
