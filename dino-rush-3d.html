@@ -972,12 +972,17 @@ function tick(){
   mpSimTime+=simDt;phase+=simDt*speed*.7;netSnapshotTimer+=simDt;if(netSnapshotTimer>=.12){netSnapshotTimer=0;sendMpSnapshot();}
   if(mpPlayers.some(p=>!p.alive)){const alive=mpPlayers.map((p,i)=>p.alive?i:-1).filter(i=>i>=0);const winner=alive.length===1?alive[0]:-1;finishMultiplayer(winner,winner===-1?'Os dois dinossauros foram eliminados! Empate.':winner===0?'Você venceu! O rival foi eliminado.':'O rival venceu! Seu dinossauro foi eliminado.',true);sendMpSnapshot(true);}
  }else if(state==='run'&&netRole==='guest'&&mpPlayers){
+  const ds=speed*dt;
   interpolateMpSnapshots();
   for(const coin of coins)coin.rotation.y+=dt*5;
-  /* O guest não avança obstáculos nem moedas por conta própria: ambos são
-     desenhados no mesmo instante lógico interpolado dos snapshots do host. */
+  /* Entidades de jogo vêm exclusivamente dos snapshots interpolados.
+     Elementos decorativos acompanham a mesma velocidade do mundo. */
   for(const d of dashes){d.position.z+=ds;if(d.position.z>12)d.position.z-=216;}
+  for(const m of deco){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=132+Math.random()*18;m.position.x=side();}}}
+  for(const set of biomeScenery){for(const m of set){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=138+Math.random()*22;m.position.x=side();}}}}
+  for(const m of markers){if(m.visible){m.position.z+=ds;if(m.position.z>12)m.position.z-=126;}}
   for(const cloud of clouds){cloud.position.x+=dt*.22;if(cloud.position.x>25)cloud.position.x=-25;}
+  phase+=dt*speed*.7;
   if(mpLastSnapshotAt&&performance.now()-mpLastSnapshotAt>5000&&!mpStaleShown){mpStaleShown=true;state='paused';show('Conexão instável','Não recebemos atualizações do anfitrião há alguns segundos. Verifique a rede ou volte ao menu.','Voltar ao menu');$('#go').onclick=()=>{leaveMultiplayer();showMenu();};}
  }else if(state==='run'&&!netRole){
   speed=Math.min(50,14+dist*.01);const ds=speed*dt;dist+=ds;syncBiome();
