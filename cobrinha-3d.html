@@ -3,6 +3,12 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1020">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="manifest" href="./manifest.webmanifest">
+<link rel="icon" href="./icon.svg" type="image/svg+xml">
 <title>Cobrinha 3D</title>
 <style>
 :root{--bg:#0b1020;--fg:#e8f0ff;--muted:#8fa0c4;--accent:#5eead4;--p2:#fbbf24;--panel:rgba(11,16,32,.8);color-scheme:dark;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
@@ -242,6 +248,74 @@ canvas{display:block;width:100%;height:100%}
   .card button,.help-item{transition:none}
 }
 
+
+/* Tela cheia e orientação horizontal durante a partida. */
+#fullscreenBtn{
+  display:none;
+  position:absolute;
+  z-index:12;
+  top:calc(env(safe-area-inset-top,0px) + 10px);
+  left:50%;
+  transform:translateX(-50%);
+  min-height:36px;
+  padding:7px 13px;
+  border:1px solid rgba(94,234,212,.3);
+  border-radius:999px;
+  background:rgba(11,16,32,.82);
+  color:var(--fg);
+  font:700 12px system-ui,sans-serif;
+  white-space:nowrap;
+  touch-action:manipulation;
+  -webkit-tap-highlight-color:transparent;
+  backdrop-filter:blur(10px);
+}
+.game-active #fullscreenBtn{display:block}
+#fullscreenBtn:active{background:rgba(94,234,212,.16)}
+#rotateNotice{
+  position:absolute;
+  z-index:30;
+  inset:0;
+  display:none;
+  align-items:center;
+  justify-content:center;
+  padding:24px;
+  background:rgba(5,9,22,.96);
+  backdrop-filter:blur(12px);
+  text-align:center;
+}
+#rotateNotice:not([hidden]){display:flex}
+.rotate-card{
+  width:min(100%,340px);
+  padding:28px 22px;
+  border:1px solid rgba(94,234,212,.3);
+  border-radius:22px;
+  background:linear-gradient(155deg,rgba(20,31,59,.98),rgba(9,15,32,.98));
+  box-shadow:0 20px 70px rgba(0,0,0,.42);
+}
+.rotate-symbol{
+  display:inline-grid;
+  place-items:center;
+  width:76px;
+  height:76px;
+  margin-bottom:16px;
+  border:2px solid rgba(94,234,212,.6);
+  border-radius:22px;
+  color:var(--accent);
+  font-size:54px;
+  line-height:1;
+  transform:rotate(-45deg);
+}
+.rotate-title{font-size:24px;font-weight:850;letter-spacing:-.04em}
+.rotate-card p{margin:10px auto 8px;color:var(--fg);font-size:14px;line-height:1.5}
+.rotate-card span{color:var(--muted);font-size:12px;line-height:1.5}
+@media(max-width:640px){
+  #fullscreenBtn{top:calc(env(safe-area-inset-top,0px) + 8px);font-size:11px;padding:6px 11px}
+}
+@media(prefers-reduced-motion:no-preference){
+  .rotate-symbol{animation:rotate-phone 2s ease-in-out infinite}
+  @keyframes rotate-phone{0%,20%{transform:rotate(-45deg)}70%,100%{transform:rotate(45deg)}}
+}
+
 </style>
 </head>
 <body>
@@ -251,6 +325,15 @@ canvas{display:block;width:100%;height:100%}
     <div class="stat r"><span id="rl"></span><b id="rv">0</b><i id="rs"></i></div>
   </div>
   <button id="netExitBtn" type="button">Sair da sala</button>
+  <button id="fullscreenBtn" type="button" aria-label="Ativar tela cheia">⛶ Tela cheia</button>
+  <div id="rotateNotice" hidden role="status" aria-live="polite">
+    <div class="rotate-card">
+      <div class="rotate-symbol" aria-hidden="true">↻</div>
+      <div class="rotate-title">Gire o celular</div>
+      <p>Este jogo foi feito para jogar na horizontal.</p>
+      <span>Vire o aparelho de lado para continuar.</span>
+    </div>
+  </div>
   <div id="hint"></div>
   <div id="pad">
     <button data-d="0,-1" style="grid-area:1/2" aria-label="Cima">▲</button>
@@ -405,6 +488,61 @@ let netRole=null,netPeer=null,netChannel=null,netSendTimer=null,netRenderT=1,net
 window.KAIO_CAN_REFRESH=()=>!netRole&&(state==='menu'||state==='over');
 let best=0;try{best=+localStorage.getItem('cobrinha3d-best')||0}catch(e){}
 
+const isTouchDevice=()=>window.matchMedia('(pointer: coarse)').matches||/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
+function isFullscreenActive(){
+  return !!(document.fullscreenElement||document.webkitFullscreenElement||navigator.standalone===true);
+}
+function updateImmersiveUi(){
+  const active=state==='play';
+  wrap.classList.toggle('game-active',active);
+  const button=$('fullscreenBtn');
+  button.textContent=isFullscreenActive()?'⤢ Sair da tela cheia':'⛶ Tela cheia';
+  button.setAttribute('aria-label',isFullscreenActive()?'Sair da tela cheia':'Ativar tela cheia');
+  const portrait=window.matchMedia('(orientation: portrait)').matches;
+  $('rotateNotice').hidden=!(active&&isTouchDevice()&&portrait);
+}
+function lockLandscape(){
+  if(!screen.orientation||typeof screen.orientation.lock!=='function')return;
+  try{
+    const result=screen.orientation.lock('landscape');
+    if(result&&typeof result.catch==='function')result.catch(()=>{});
+  }catch(e){}
+}
+function enterGameDisplay(){
+  const root=document.documentElement;
+  let request=null;
+  if(!isFullscreenActive()){
+    try{
+      if(root.requestFullscreen)request=root.requestFullscreen({navigationUI:'hide'});
+      else if(root.webkitRequestFullscreen)request=root.webkitRequestFullscreen();
+    }catch(e){}
+  }
+  if(request&&typeof request.then==='function'){
+    request.then(()=>lockLandscape()).catch(()=>{});
+  }else{
+    lockLandscape();
+  }
+  updateImmersiveUi();
+}
+function exitGameDisplay(){
+  try{
+    if(document.exitFullscreen)document.exitFullscreen().catch(()=>{});
+    else if(document.webkitExitFullscreen)document.webkitExitFullscreen();
+  }catch(e){}
+  try{if(screen.orientation&&screen.orientation.unlock)screen.orientation.unlock()}catch(e){}
+  updateImmersiveUi();
+}
+function toggleGameDisplay(){
+  if(isFullscreenActive())exitGameDisplay();
+  else enterGameDisplay();
+}
+document.addEventListener('fullscreenchange',updateImmersiveUi);
+document.addEventListener('webkitfullscreenchange',updateImmersiveUi);
+window.addEventListener('resize',updateImmersiveUi);
+window.addEventListener('orientationchange',()=>setTimeout(updateImmersiveUi,120));
+screen.orientation?.addEventListener?.('change',updateImmersiveUi);
+
+
 let ac;
 function beep(f,d=.09){
   try{ac=ac||new (window.AudioContext||window.webkitAudioContext)();
@@ -448,7 +586,7 @@ function showOverlay(title,msg,panel){
 }
 function menu(){
   if(netRole)leaveNet();
-  state='menu';if(window.KAIO_CHECK_FOR_UPDATES)window.KAIO_CHECK_FOR_UPDATES();P.forEach(p=>p.wins=0);reset();
+  state='menu';updateImmersiveUi();if(window.KAIO_CHECK_FOR_UPDATES)window.KAIO_CHECK_FOR_UPDATES();P.forEach(p=>p.wins=0);reset();
   showOverlay('COBRINHA 3D','Uma disputa clássica em um tabuleiro tridimensional. Escolha como quer jogar.','homeActions');
   $('t').innerHTML='COBRINHA <span>3D</span>';
   $('bestMenu').textContent=best;
@@ -527,6 +665,7 @@ function handlePeerError(error){
   netStatus(friendlyPeerError(error));
 }
 async function createNetRoom(){
+  enterGameDisplay();
   if(!window.Peer){netStatus('O multiplayer não carregou. Atualize a página e tente novamente.');return}
   leaveNet();
   netRole='host';mode=2;updateWrapClass();state='menu';
@@ -573,6 +712,7 @@ async function createNetRoom(){
   },180000);
 }
 function joinNetRoom(){
+  enterGameDisplay();
   const code=$('netPinInput').value.replace(/\D/g,'').slice(0,3);
   $('netPinInput').value=code;
   if(!/^\d{3}$/.test(code)){
@@ -679,6 +819,7 @@ function applyNetSnapshot(snapshot){
     netRenderT=1;
     if(previousState!=='over')showOverlay(snapshot.title||'Fim de jogo',snapshot.message||'A rodada terminou.','netWaitActions');
   }
+  updateImmersiveUi();
 }
 function leaveNet(){
   clearInterval(netSendTimer);netSendTimer=null;
@@ -692,19 +833,24 @@ function leaveNet(){
 }
 
 function begin(m){
+  enterGameDisplay();
   if(m!==mode)P.forEach(p=>p.wins=0);
   mode=m;reset();state='play';$('ov').classList.add('off');
   if(netRole==='host')sendNetSnapshot();
+  updateImmersiveUi();
 }
 function resume(){
+  enterGameDisplay();
   state='play';$('ov').classList.add('off');
   if(netRole==='host')sendNetSnapshot();
+  updateImmersiveUi();
 }
 function pause(){
   if(state==='play'){
     state='paused';
     showOverlay('Jogo pausado','As cobras estão esperando. Continue quando estiver pronto.','pauseActions');
     if(netRole==='host')sendNetSnapshot();
+    updateImmersiveUi();
   }else if(state==='paused')resume();
 }
 function die(dead){
@@ -784,7 +930,8 @@ addEventListener('keydown',e=>{
   else if(k==='c'&&state==='play')camMode=1-camMode;
   else if(k==='r'&&netRole!=='guest')menu();
 });
-$('siteHomeBtn').addEventListener('click',()=>{if(netRole)leaveNet();window.location.assign(new URL('./index.html',window.location.href).href)});
+$('siteHomeBtn').addEventListener('click',()=>{if(netRole)leaveNet();exitGameDisplay();window.location.assign(new URL('./index.html',window.location.href).href)});
+$('fullscreenBtn').addEventListener('click',toggleGameDisplay);
 $('playMenu').addEventListener('click',showModeMenu);
 $('helpMenu').addEventListener('click',showHelp);
 $('backMenu').addEventListener('click',menu);
@@ -892,7 +1039,7 @@ requestAnimationFrame(loop);
 
 <script>
 (() => {
-  const APP_VERSION = "2026.11.29.8";
+  const APP_VERSION = "2026.11.29.9";
   const appRoot = new URL("./", window.location.href);
   let checking = false;
   let redirecting = false;
