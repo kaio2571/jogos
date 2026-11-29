@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.26",
+  "version": "2026.11.29.27",
   "updatedAt": "2026-11-29",
-  "reason": "fix-ping-pong-mobile-landscape-layout-and-resize"
+  "reason": "improve-dino-rush-mobile-responsive-layout"
 }
