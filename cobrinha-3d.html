@@ -95,6 +95,153 @@ canvas{display:block;width:100%;height:100%}
 #netPinInput:focus{outline:2px solid var(--accent);outline-offset:3px}
 #netExitBtn{display:none;position:absolute;z-index:2;top:58px;left:50%;transform:translateX(-50%);padding:7px 12px;border:1px solid rgba(255,255,255,.2);border-radius:999px;background:rgba(11,16,32,.82);color:var(--fg);font:700 11px system-ui;cursor:pointer;touch-action:manipulation}
 .net-host #netExitBtn,.net-guest #netExitBtn{display:block}
+
+/* Linguagem visual compartilhada por todos os painéis. */
+.card{
+  position:relative;
+  isolation:isolate;
+  overflow:hidden;
+  border-color:rgba(94,234,212,.34);
+  box-shadow:0 24px 90px rgba(0,0,0,.46),0 0 34px rgba(45,212,191,.08),inset 0 1px rgba(255,255,255,.06);
+}
+.card::before{
+  content:"";
+  position:absolute;
+  z-index:-1;
+  inset:0;
+  pointer-events:none;
+  background:radial-gradient(ellipse at 50% -18%,rgba(94,234,212,.13),transparent 58%);
+}
+.card .eyebrow{display:inline-flex;align-items:center;justify-content:center;gap:8px}
+.card .eyebrow::before,.card .eyebrow::after{
+  content:"";
+  width:18px;height:1px;background:rgba(94,234,212,.42);
+}
+.card h1{
+  text-wrap:balance;
+  overflow-wrap:anywhere;
+}
+.card p{text-wrap:pretty}
+#modeActions,#pauseActions,#overActions,#helpActions,#netActions,#netWaitActions{
+  animation:panel-enter .2s ease both;
+}
+@keyframes panel-enter{
+  from{opacity:0;transform:translateY(6px)}
+  to{opacity:1;transform:translateY(0)}
+}
+#modeActions,#pauseActions,#overActions{gap:10px}
+#modeActions button,#pauseActions button,#overActions button{min-width:0}
+#helpActions{text-align:left}
+#helpActions .help-grid{margin-top:4px}
+.help-item{
+  min-width:0;
+  border-color:rgba(94,234,212,.13);
+  background:linear-gradient(145deg,rgba(255,255,255,.045),rgba(255,255,255,.018));
+  transition:border-color .16s ease,background .16s ease;
+}
+.help-item b{font-size:12px;letter-spacing:.02em}
+.help-item span{display:block;line-height:1.5}
+#helpActions .menu-actions{margin-top:12px}
+#netActions{
+  margin-top:4px;
+  padding:14px;
+  border:1px solid rgba(94,234,212,.14);
+  border-radius:17px;
+  background:rgba(4,10,23,.28);
+}
+#netStatus{
+  width:100%;
+  box-sizing:border-box;
+  padding:10px 12px;
+  border:1px solid rgba(143,160,196,.13);
+  border-radius:12px;
+  background:rgba(255,255,255,.025);
+}
+#netHostPanel,#netJoinPanel{
+  width:100%;
+  box-sizing:border-box;
+  padding:16px 12px;
+  border:1px solid rgba(94,234,212,.19);
+  border-radius:15px;
+  background:linear-gradient(145deg,rgba(20,31,59,.68),rgba(9,15,32,.58));
+}
+.net-pin{
+  width:100%;
+  box-sizing:border-box;
+  padding:12px 8px;
+  border:1px solid rgba(94,234,212,.18);
+  border-radius:13px;
+  background:rgba(94,234,212,.055);
+  text-align:center;
+  letter-spacing:.2em;
+}
+#netPinInput{width:min(100%,220px);min-height:60px;box-sizing:border-box}
+#netWaitActions{
+  padding:14px;
+  border:1px solid rgba(94,234,212,.16);
+  border-radius:16px;
+  background:rgba(4,10,23,.28);
+  gap:12px;
+}
+#netWaitActions p{margin-bottom:2px}
+.card button{
+  box-shadow:0 7px 18px rgba(0,0,0,.15);
+  -webkit-tap-highlight-color:transparent;
+  touch-action:manipulation;
+}
+.card button.alt{box-shadow:inset 0 0 0 1px rgba(94,234,212,.4)}
+.card button.gold{box-shadow:0 7px 20px rgba(251,191,36,.12)}
+.card button:disabled{opacity:.5;cursor:not-allowed;transform:none;filter:none}
+.card button:focus-visible,#netPinInput:focus-visible{
+  outline:3px solid var(--fg);
+  outline-offset:3px;
+}
+.menu-meta{
+  padding-top:14px;
+  border-top:1px solid rgba(143,160,196,.12);
+}
+@media(hover:hover){
+  .help-item:hover{border-color:rgba(94,234,212,.32);background:rgba(94,234,212,.045)}
+}
+@media(max-width:640px){
+  #ov{padding: max(10px,env(safe-area-inset-top,0px)) 10px max(10px,env(safe-area-inset-bottom,0px))}
+  .card{
+    max-width:500px;
+    max-height:calc(100dvh - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 20px);
+    padding:22px 18px;
+    border-radius:20px;
+  }
+  .card .eyebrow{font-size:10px;letter-spacing:2px}
+  .card h1{font-size:clamp(29px,7.5vw,38px)}
+  .card p{font-size:13.5px;line-height:1.48}
+  .menu-actions{grid-template-columns:1fr 1fr;gap:9px}
+  .card button{min-height:52px;padding:12px 10px;font-size:14px}
+  #helpActions .help-grid{grid-template-columns:1fr 1fr;gap:8px}
+  .help-item{padding:11px}
+  #netActions{padding:12px;gap:10px}
+  #netHostPanel,#netJoinPanel{padding:14px 10px}
+  #netWaitActions{padding:12px}
+}
+@media(max-width:380px){
+  .card{padding:19px 15px}
+  .menu-actions{grid-template-columns:1fr}
+  #helpActions .help-grid{grid-template-columns:1fr}
+  #netInitialButtons{grid-template-columns:1fr}
+}
+@media(max-height:700px) and (max-width:640px){
+  #ov{align-items:flex-start}
+  .card{margin:auto}
+  .card{padding-top:16px;padding-bottom:16px}
+  .card .eyebrow{margin-bottom:6px}
+  .card h1{margin-bottom:7px}
+  .card p{margin-bottom:12px}
+  .menu-meta{margin-top:12px;padding-top:10px}
+}
+@media(prefers-reduced-motion:reduce){
+  #modeActions,#pauseActions,#overActions,#helpActions,#netActions,#netWaitActions{animation:none}
+  .card button,.help-item{transition:none}
+}
+
 </style>
 </head>
 <body>
@@ -743,7 +890,7 @@ requestAnimationFrame(loop);
 
 <script>
 (() => {
-  const APP_VERSION = "2026.11.29.6";
+  const APP_VERSION = "2026.11.29.7";
   const appRoot = new URL("./", window.location.href);
   let checking = false;
   let redirecting = false;
