@@ -43,7 +43,14 @@ canvas{display:block;width:100%;height:100%}
 @media(max-width:420px){.help-grid{grid-template-columns:1fr}.menu-actions{grid-template-columns:1fr}}
 #pad{position:absolute;right:12px;bottom:34px;display:none;grid-template:repeat(3,54px)/repeat(3,54px);gap:6px}
 #pad button{border:1px solid rgba(94,234,212,.3);border-radius:14px;background:var(--panel);color:var(--accent);font-size:20px}
-@media (pointer:coarse){.m1 #pad{display:grid}#hint{display:none}}
+@media (pointer:coarse){.m1 #pad,.net-host #pad,.net-guest #pad{display:grid}#hint{display:none}}
+#netActions{display:flex;flex-direction:column;gap:12px}
+#netStatus{margin:0 auto 4px;max-width:350px;color:var(--muted);font-size:13px;line-height:1.5}
+#netQrBox{padding:12px;border-radius:16px;background:#fff;align-self:center;max-width:100%}
+#netQrOutput{display:flex;justify-content:center;align-items:center;min-width:240px;min-height:240px}
+#netQrCaption{display:block;margin-top:8px;color:#19233a;font-size:12px;font-weight:700}
+#netReader{width:100%;max-width:320px;align-self:center;overflow:hidden;border-radius:14px;background:#050914}
+#netManualInput{width:100%;min-height:76px;resize:vertical;border:1px solid rgba(143,160,196,.3);border-radius:12px;padding:10px;background:rgba(0,0,0,.22);color:var(--fg);font:11px ui-monospace,monospace;user-select:text;-webkit-user-select:text}
 </style>
 </head>
 <body>
@@ -67,6 +74,7 @@ canvas{display:block;width:100%;height:100%}
       <div id="homeActions" class="menu-actions">
         <button id="playMenu">Jogar</button>
         <button id="helpMenu" class="alt">Como jogar</button>
+        <button id="netMenu" class="gold" style="grid-column:1/-1">Multiplayer Wi-Fi (QR)</button>
       </div>
       <div id="modeActions" class="menu-actions" hidden>
         <button id="g1" class="alt">1 jogador</button>
@@ -93,11 +101,35 @@ canvas{display:block;width:100%;height:100%}
         <button id="againBtn">Jogar novamente</button>
         <button id="homeOverBtn" class="alt">Menu principal</button>
       </div>
+      <div id="netActions" hidden>
+        <p id="netStatus">Conecte dois celulares à mesma rede Wi-Fi para jogar juntos.</p>
+        <div id="netQrBox" hidden>
+          <div id="netQrOutput"></div>
+          <span id="netQrCaption">Escaneie este QR Code no outro celular.</span>
+        </div>
+        <div id="netReader" hidden></div>
+        <textarea id="netManualInput" placeholder="Alternativa: cole aqui o código recebido por outro aparelho..." aria-label="Código de conexão" hidden></textarea>
+        <div id="netInitialButtons" class="menu-actions">
+          <button id="netCreateBtn">Criar partida</button>
+          <button id="netJoinBtn" class="gold">Entrar em partida</button>
+        </div>
+        <div id="netFlowButtons" class="menu-actions" hidden>
+          <button id="netScanBtn">Escanear QR Code</button>
+          <button id="netApplyBtn" class="alt">Usar código colado</button>
+        </div>
+        <button id="netBackBtn" class="alt">Voltar ao menu</button>
+      </div>
+      <div id="netWaitActions" class="menu-actions single" hidden>
+        <p>O anfitrião controla esta partida. Aguarde a próxima rodada ou saia da sala.</p>
+        <button id="netLeaveBtn" class="alt">Sair da partida</button>
+      </div>
       <div id="menuMeta" class="menu-meta"><span>Recorde solo: <strong id="bestMenu">0</strong></span><span>Até 2 jogadores</span></div>
     </div>
   </div>
 </div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script src="https://unpkg.com/html5-qrcode@2.3.8/html5-qrcode.min.js"></script>
 <script>
 (()=>{
 const N=20,H=N/2,$=id=>document.getElementById(id),wrap=$('app');
@@ -173,6 +205,7 @@ function boom(x,z,color){
 
 // ---------- estado ----------
 let mode=2,act=[],food,speed,acc,state='ready',fs=1,shake=0,camMode=0;
+let netRole=null,netPeer=null,netChannel=null,netScanner=null,netSendTimer=null,netRenderT=1;
 let best=0;try{best=+localStorage.getItem('cobrinha3d-best')||0}catch(e){}
 
 let ac;
@@ -196,6 +229,7 @@ function placeFood(){
   do{x=Math.random()*N|0;z=Math.random()*N|0}while(act.some(p=>p.snake.some(s=>s.x===x&&s.z===z)));
   food={x,z};fs=0;
 }
+function updateWrapClass(){wrap.className='m'+mode+(netRole?' net-'+netRole:'')}
 function reset(){
   act=mode===2?[P[0],P[1]]:[P[0]];
   const starts=mode===2?[[[6,7],[5,7],[4,7]],[[13,12],[14,12],[15,12]]]:[[[10,10],[9,10],[8,10]]];
@@ -206,9 +240,9 @@ function reset(){
     p.dir={...dirs[i]};p.queue=[];p.score=0;p.headMat.color.set(p.c.head);
     p.head.rotation.y=Math.atan2(p.dir.x,p.dir.z);
   });
-  wrap.className='m'+mode;speed=150;acc=0;shake=0;placeFood();hud();
+  updateWrapClass();speed=150;acc=0;shake=0;placeFood();hud();
 }
-const overlayPanels=['homeActions','modeActions','helpActions','pauseActions','overActions'];
+const overlayPanels=['homeActions','modeActions','helpActions','pauseActions','overActions','netActions','netWaitActions'];
 function showOverlay(title,msg,panel){
   $('t').textContent=title;$('m').textContent=msg;
   overlayPanels.forEach(id=>$(id).hidden=id!==panel);
@@ -216,6 +250,7 @@ function showOverlay(title,msg,panel){
   $('ov').classList.remove('off');
 }
 function menu(){
+  if(netRole)leaveNet();
   state='menu';P.forEach(p=>p.wins=0);reset();
   showOverlay('COBRINHA 3D','Uma disputa clássica em um tabuleiro tridimensional. Escolha como quer jogar.','homeActions');
   $('t').innerHTML='COBRINHA <span>3D</span>';
@@ -229,6 +264,250 @@ function showHelp(){
   state='menu';
   showOverlay('Como jogar','Aprenda os controles e o objetivo da partida.','helpActions');
 }
+
+function netStatus(message){$('netStatus').textContent=message}
+function showNetMenu(){
+  showOverlay('Multiplayer pela rede Wi-Fi','Conecte os dois celulares à mesma rede. O pareamento será feito por QR Code, sem servidor de jogo.','netActions');
+  $('netInitialButtons').hidden=false;$('netFlowButtons').hidden=true;
+  $('netQrBox').hidden=true;$('netReader').hidden=true;$('netManualInput').hidden=true;
+  $('netManualInput').value='';netStatus('Escolha criar uma partida ou entrar em uma sala existente.');
+}
+function waitForIce(pc,timeout=12000){
+  if(pc.iceGatheringState==='complete')return Promise.resolve();
+  return new Promise(resolve=>{
+    let done=false;
+    const finish=()=>{if(done)return;done=true;clearTimeout(timer);pc.removeEventListener('icegatheringstatechange',check);resolve()};
+    const check=()=>{if(pc.iceGatheringState==='complete')finish()};
+    const timer=setTimeout(finish,timeout);
+    pc.addEventListener('icegatheringstatechange',check);
+  });
+}
+function bytesToBase64Url(bytes){
+  let binary='';
+  for(let i=0;i<bytes.length;i+=0x8000)binary+=String.fromCharCode(...bytes.subarray(i,i+0x8000));
+  return btoa(binary).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+}
+function base64UrlToBytes(value){
+  const base=value.replace(/-/g,'+').replace(/_/g,'/');
+  const binary=atob(base+'='.repeat((4-base.length%4)%4));
+  const bytes=new Uint8Array(binary.length);
+  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+  return bytes;
+}
+async function packNetDescription(description){
+  const raw=new TextEncoder().encode(JSON.stringify({type:description.type,sdp:description.sdp}));
+  let bytes=raw,kind='R';
+  if('CompressionStream' in window){
+    try{
+      const stream=new Blob([raw]).stream().pipeThrough(new CompressionStream('gzip'));
+      bytes=new Uint8Array(await new Response(stream).arrayBuffer());kind='G';
+    }catch(e){}
+  }
+  return 'KBG1.'+kind+'.'+bytesToBase64Url(bytes);
+}
+async function unpackNetDescription(code){
+  const parts=String(code).trim().split('.');
+  if(parts.length!==3||parts[0]!=='KBG1')throw new Error('Código inválido. Peça ao outro jogador para gerar um novo QR Code.');
+  let bytes=base64UrlToBytes(parts[2]);
+  if(parts[1]==='G'){
+    if(!('DecompressionStream' in window))throw new Error('Este navegador não consegue abrir o convite compactado. Atualize o navegador ou use outro aparelho.');
+    const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+    bytes=new Uint8Array(await new Response(stream).arrayBuffer());
+  }else if(parts[1]!=='R')throw new Error('Versão de convite não reconhecida.');
+  const data=JSON.parse(new TextDecoder().decode(bytes));
+  if(!data.sdp||!['offer','answer'].includes(data.type))throw new Error('O convite não contém uma oferta ou resposta WebRTC válida.');
+  return data;
+}
+function displayNetQr(code,caption){
+  $('netQrOutput').replaceChildren();
+  $('netQrBox').hidden=false;
+  $('netQrCaption').textContent=caption;
+  if(!window.QRCode)throw new Error('A biblioteca de QR Code não carregou. Use a opção de copiar/colar o código.');
+  try{
+    new QRCode($('netQrOutput'),{text:code,width:240,height:240,colorDark:'#101827',colorLight:'#ffffff',correctLevel:QRCode.CorrectLevel.L});
+  }catch(error){
+    $('netQrBox').hidden=true;
+    throw new Error('O convite ficou grande demais para um QR Code. Use copiar/colar o código manualmente.');
+  }
+  $('netManualInput').hidden=false;
+  $('netManualInput').value=code;
+}
+async function stopNetScanner(){
+  if(!netScanner)return;
+  const scanner=netScanner;netScanner=null;
+  try{await scanner.stop()}catch(e){}
+  try{scanner.clear()}catch(e){}
+  $('netReader').hidden=true;
+}
+async function startNetScanner(){
+  if(!window.Html5Qrcode){
+    netStatus('Leitor de QR indisponível neste navegador. Cole o código recebido no campo abaixo.');
+    $('netManualInput').hidden=false;return;
+  }
+  $('netReader').hidden=false;
+  $('netManualInput').hidden=false;
+  try{
+    await new Promise(resolve=>requestAnimationFrame(resolve));
+    const scanner=new Html5Qrcode('netReader');
+    netScanner=scanner;
+    let consumed=false;
+    await scanner.start({facingMode:'environment'},{fps:10,qrbox:{width:220,height:220}},
+      async decoded=>{
+        if(consumed)return;consumed=true;
+        await stopNetScanner();
+        $('netManualInput').value=decoded;
+        try{await processNetSignal(decoded)}catch(error){netStatus(error.message||String(error))}
+      },()=>{});
+  }catch(error){
+    await stopNetScanner();
+    netStatus('Não foi possível abrir a câmera. Permita o acesso à câmera ou cole o código recebido no campo abaixo.');
+    $('netManualInput').hidden=false;
+  }
+}
+function configureNetPeer(){
+  netPeer=new RTCPeerConnection({iceServers:[]});
+  netPeer.onconnectionstatechange=()=>{
+    if(!netPeer)return;
+    if(netPeer.connectionState==='failed'){
+      netStatus('A conexão direta falhou. Verifique se os dois celulares estão na mesma Wi-Fi e se o roteador permite comunicação entre dispositivos.');
+    }
+  };
+}
+function setupNetChannel(channel){
+  netChannel=channel;
+  channel.onopen=()=>{
+    netStatus('Conexão estabelecida! Iniciando partida...');
+    if(netRole==='host'){
+      begin(2);
+      clearInterval(netSendTimer);
+      netSendTimer=setInterval(sendNetSnapshot,100);
+      sendNetSnapshot();
+    }
+  };
+  channel.onmessage=event=>{
+    let message;
+    try{message=JSON.parse(event.data)}catch(e){return}
+    if(netRole==='host'&&message.kind==='input'){
+      const valid=(Math.abs(message.x)===1&&message.z===0)||(Math.abs(message.z)===1&&message.x===0);
+      if(valid)turn(1,message.x,message.z);
+    }else if(netRole==='guest'&&message.kind==='state'){
+      applyNetSnapshot(message);
+    }
+  };
+  channel.onclose=()=>{
+    if(!netRole)return;
+    clearInterval(netSendTimer);netSendTimer=null;
+    state='paused';
+    showOverlay('Conexão encerrada','A comunicação com o outro celular foi interrompida. Volte ao menu para criar ou entrar em outra sala.','netWaitActions');
+  };
+}
+async function createNetRoom(){
+  try{
+    netRole='host';mode=2;updateWrapClass();
+    $('netInitialButtons').hidden=true;$('netFlowButtons').hidden=false;
+    $('netScanBtn').hidden=false;$('netScanBtn').textContent='Escanear resposta do jogador 2';
+    $('netApplyBtn').hidden=false;$('netManualInput').hidden=false;$('netQrBox').hidden=true;
+    netStatus('Preparando convite seguro para o outro celular...');
+    configureNetPeer();
+    setupNetChannel(netPeer.createDataChannel('cobrinha-3d',{ordered:true}));
+    const offer=await netPeer.createOffer();
+    await netPeer.setLocalDescription(offer);
+    await waitForIce(netPeer);
+    const code=await packNetDescription(netPeer.localDescription);
+    displayNetQr(code,'Convite: escaneie este QR Code no celular do jogador 2.');
+    netStatus('Mostre este QR Code ao jogador 2. Depois, escaneie o QR Code de resposta que aparecerá no celular dele.');
+  }catch(error){
+    netStatus(error.message||'Não foi possível criar a sala. Verifique o suporte a WebRTC neste navegador.');
+  }
+}
+async function joinNetRoom(){
+  try{
+    netRole='guest';mode=2;updateWrapClass();
+    $('netInitialButtons').hidden=true;$('netFlowButtons').hidden=false;
+    $('netScanBtn').hidden=false;$('netScanBtn').textContent='Escanear convite do anfitrião';
+    $('netApplyBtn').hidden=false;$('netManualInput').hidden=false;$('netQrBox').hidden=true;
+    netStatus('Aponte a câmera para o QR Code exibido pelo anfitrião.');
+    configureNetPeer();
+    netPeer.ondatachannel=event=>setupNetChannel(event.channel);
+    await startNetScanner();
+  }catch(error){
+    netStatus(error.message||'Não foi possível entrar na sala.');
+  }
+}
+async function processNetSignal(code){
+  if(!netPeer)throw new Error('Crie ou entre em uma sala antes de enviar o código.');
+  const description=await unpackNetDescription(code);
+  if(netRole==='guest'){
+    if(description.type!=='offer')throw new Error('O celular anfitrião precisa enviar um convite, não uma resposta.');
+    netStatus('Convite recebido. Preparando resposta...');
+    await netPeer.setRemoteDescription(description);
+    const answer=await netPeer.createAnswer();
+    await netPeer.setLocalDescription(answer);
+    await waitForIce(netPeer);
+    const response=await packNetDescription(netPeer.localDescription);
+    $('netFlowButtons').hidden=true;$('netReader').hidden=true;
+    displayNetQr(response,'Resposta: mostre este QR Code ao anfitrião para ele escanear.');
+    netStatus('Quase pronto! Mostre este QR Code ao anfitrião. A partida começará quando a conexão for estabelecida.');
+  }else if(netRole==='host'){
+    if(description.type!=='answer')throw new Error('O jogador 2 precisa enviar uma resposta, não outro convite.');
+    netStatus('Resposta recebida. Estabelecendo conexão direta...');
+    await stopNetScanner();
+    $('netQrBox').hidden=true;$('netFlowButtons').hidden=true;$('netManualInput').hidden=true;
+    await netPeer.setRemoteDescription(description);
+  }else{
+    throw new Error('Escolha criar uma sala ou entrar em uma sala.');
+  }
+}
+function sendNetSnapshot(){
+  if(netRole!=='host'||!netChannel||netChannel.readyState!=='open')return;
+  const snapshot={
+    kind:'state',state,speed,food,
+    title:$('t').textContent,message:$('m').textContent,
+    players:P.map(p=>({
+      snake:p.snake.map(s=>({x:s.x,z:s.z})),
+      score:p.score,wins:p.wins,dir:{x:p.dir.x,z:p.dir.z},
+      color:p.headMat.color.getHex()
+    }))
+  };
+  try{netChannel.send(JSON.stringify(snapshot))}catch(e){}
+}
+function applyNetSnapshot(snapshot){
+  mode=2;act=[P[0],P[1]];updateWrapClass();
+  snapshot.players.forEach((source,index)=>{
+    const player=P[index];
+    const old=player.snake.length?player.snake:source.snake;
+    player.prev=old.map(s=>({x:s.x,z:s.z}));
+    player.snake=source.snake.map(s=>({x:s.x,z:s.z}));
+    player.score=source.score;player.wins=source.wins;
+    player.dir={x:source.dir.x,z:source.dir.z};
+    player.headMat.color.setHex(source.color);
+  });
+  food=snapshot.food||food;
+  speed=snapshot.speed||150;
+  acc=0;netRenderT=0;
+  const previousState=state;
+  state=snapshot.state;
+  hud();
+  if(state==='play'){
+    $('ov').classList.add('off');
+  }else if(state==='paused'){
+    netRenderT=1;
+    if(previousState!=='paused')showOverlay(snapshot.title||'Partida pausada',snapshot.message||'O anfitrião pausou a partida.','netWaitActions');
+  }else if(state==='over'){
+    netRenderT=1;
+    if(previousState!=='over')showOverlay(snapshot.title||'Fim de jogo',snapshot.message||'A rodada terminou. Aguarde o anfitrião.','netWaitActions');
+  }
+}
+function leaveNet(){
+  clearInterval(netSendTimer);netSendTimer=null;
+  stopNetScanner();
+  const channel=netChannel,peer=netPeer;
+  netRole=null;netChannel=null;netPeer=null;netRenderT=1;
+  try{if(channel)channel.close()}catch(e){}
+  try{if(peer)peer.close()}catch(e){}
+  updateWrapClass();
+}
+
 function begin(m){
   if(m!==mode)P.forEach(p=>p.wins=0);
   mode=m;reset();state='play';$('ov').classList.add('off');
@@ -282,6 +561,10 @@ function step(){
 // ---------- entrada ----------
 function turn(i,x,z){
   if(state!=='play')return;
+  if(netRole==='guest'){
+    if(netChannel&&netChannel.readyState==='open')netChannel.send(JSON.stringify({kind:'input',x,z}));
+    return;
+  }
   const p=P[i],l=p.queue.length?p.queue[p.queue.length-1]:p.dir;
   if((x===-l.x&&z===-l.z)||(x===l.x&&z===l.z))return;
   if(p.queue.length<2)p.queue.push({x,z});
@@ -289,21 +572,28 @@ function turn(i,x,z){
 const K1={w:[0,-1],s:[0,1],a:[-1,0],d:[1,0]},K2={ArrowUp:[0,-1],ArrowDown:[0,1],ArrowLeft:[-1,0],ArrowRight:[1,0]};
 addEventListener('keydown',e=>{
   const k=e.key.length===1?e.key.toLowerCase():e.key;
-  if(K1[k]||K2[k]){e.preventDefault();turn(mode===1||K1[k]?0:1,...(K1[k]||K2[k]))}
+  if(K1[k]||K2[k]){
+    e.preventDefault();
+    if(netRole==='host'){if(K1[k])turn(0,...K1[k])}
+    else if(netRole==='guest'){if(K2[k])turn(1,...K2[k])}
+    else turn(mode===1||K1[k]?0:1,...(K1[k]||K2[k]));
+  }
   else if(k===' '||k==='p'||k==='Enter'){
     e.preventDefault();
+    if(netRole==='guest')return;
     if(state==='menu'&&k==='Enter')showModeMenu();
     else if(state==='over')begin(mode);
     else if(state==='paused')resume();
     else if(state==='play'&&k!=='Enter')pause();
   }
   else if(k==='Escape'){
+    if(netRole==='guest')return;
     if(state==='menu')menu();
     else if(state==='paused')resume();
     else if(state==='play')pause();
   }
   else if(k==='c'&&state==='play')camMode=1-camMode;
-  else if(k==='r')menu();
+  else if(k==='r'&&netRole!=='guest')menu();
 });
 $('playMenu').addEventListener('click',showModeMenu);
 $('helpMenu').addEventListener('click',showHelp);
@@ -316,16 +606,32 @@ $('restartBtn').addEventListener('click',()=>begin(mode));
 $('homeBtn').addEventListener('click',menu);
 $('againBtn').addEventListener('click',()=>begin(mode));
 $('homeOverBtn').addEventListener('click',menu);
+$('netMenu').addEventListener('click',showNetMenu);
+$('netCreateBtn').addEventListener('click',createNetRoom);
+$('netJoinBtn').addEventListener('click',joinNetRoom);
+$('netScanBtn').addEventListener('click',startNetScanner);
+$('netApplyBtn').addEventListener('click',async()=>{
+  const code=$('netManualInput').value.trim();
+  if(!code){netStatus('Cole primeiro o código recebido.');return}
+  try{await processNetSignal(code)}catch(error){netStatus(error.message||String(error))}
+});
+$('netBackBtn').addEventListener('click',()=>{leaveNet();menu()});
+$('netLeaveBtn').addEventListener('click',()=>{leaveNet();menu()});
 document.querySelectorAll('#pad button').forEach(b=>b.addEventListener('pointerdown',e=>{
-  e.preventDefault();const [x,z]=b.dataset.d.split(',').map(Number);if(mode===1)turn(0,x,z);
+  e.preventDefault();const [x,z]=b.dataset.d.split(',').map(Number);
+  if(netRole==='host')turn(0,x,z);
+  else if(netRole==='guest')turn(1,x,z);
+  else if(mode===1)turn(0,x,z);
 }));
 let sx=0,sy=0,sd=false;
 renderer.domElement.addEventListener('pointerdown',e=>{sx=e.clientX;sy=e.clientY;sd=true});
 renderer.domElement.addEventListener('pointerup',e=>{
-  if(!sd||mode!==1)return;sd=false;
+  if(!sd)return;sd=false;
+  if(mode!==1&&netRole!=='guest'&&netRole!=='host')return;
   const dx=e.clientX-sx,dy=e.clientY-sy;
   if(Math.max(Math.abs(dx),Math.abs(dy))<24)return;
-  Math.abs(dx)>Math.abs(dy)?turn(0,Math.sign(dx),0):turn(0,0,Math.sign(dy));
+  const player=netRole==='guest'?1:0;
+  Math.abs(dx)>Math.abs(dy)?turn(player,Math.sign(dx),0):turn(player,0,Math.sign(dy));
 });
 
 // ---------- loop ----------
@@ -342,11 +648,12 @@ let last=performance.now(),time=0;
 function loop(now){
   requestAnimationFrame(loop);
   const dt=Math.min((now-last)/1000,.05);last=now;time+=dt;
-  if(state==='play'){
+  if(state==='play'&&netRole!=='guest'){
     acc+=dt*1000;
     while(acc>=speed&&state==='play'){acc-=speed;step()}
   }
-  const t=state==='over'?1:Math.min(acc/speed,1);
+  if(netRole==='guest'&&state==='play')netRenderT=Math.min(1,netRenderT+dt*12);
+  const t=netRole==='guest'?netRenderT:(state==='over'?1:Math.min(acc/speed,1));
   let hx=0,hz=0;
   act.forEach(p=>{
     p.snake.forEach((s,i)=>{
