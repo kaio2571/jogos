@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.25",
+  "version": "2026.11.29.26",
   "updatedAt": "2026-11-29",
-  "reason": "add-dino-rush-3d-to-game-library"
+  "reason": "fix-ping-pong-mobile-landscape-layout-and-resize"
 }

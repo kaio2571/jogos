@@ -22,9 +22,9 @@
     --green: #81f0bd;
   }
   * { box-sizing: border-box; }
-  html, body { width:100%; height:100%; margin:0; overflow:hidden; background:var(--bg); color:var(--white); font-family:Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
+  html, body { width:100%; height:100%; min-height:100%; margin:0; overflow:hidden; background:var(--bg); color:var(--white); font-family:Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; }
   button { font:inherit; }
-  #game { position:fixed; inset:0; overflow:hidden; background:radial-gradient(ellipse at 50% 40%, #173653 0%, #0b1b2d 54%, #050b14 100%); }
+  #game { position:fixed; inset:0; width:100%; height:100vh; height:100dvh; overflow:hidden; background:radial-gradient(ellipse at 50% 40%, #173653 0%, #0b1b2d 54%, #050b14 100%); }
   #stage { position:absolute; inset:0; }
   #stage canvas { display:block; width:100%; height:100%; touch-action:none; outline:none; }
   .vignette { position:absolute; inset:0; pointer-events:none; background:radial-gradient(ellipse at center, transparent 45%, rgba(1,7,14,.46) 100%); }
@@ -123,6 +123,76 @@
     .difficulty { margin-bottom:10px; }
     .dialog-foot { margin-top:9px; }
   }
+  /* Layout específico para celulares em paisagem: a largura costuma superar
+     650px, portanto max-width sozinho não ativa as regras mobile. */
+  @media (orientation:landscape) and (max-height:600px) and (pointer:coarse) {
+    .topbar {
+      top:max(5px,env(safe-area-inset-top));
+      left:8px; transform:none; width:calc(100% - 16px);
+      display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);
+      align-items:center; gap:7px;
+    }
+    .brand { gap:6px; min-width:0; }
+    .brand-mark { width:27px; height:27px; border-radius:8px; font-size:14px; }
+    .brand-name { font-size:10px; letter-spacing:.13em; }
+    .brand-sub { display:none; }
+    .scoreboard {
+      position:static; left:auto; transform:none; gap:5px;
+      padding:4px 7px; border-radius:10px;
+    }
+    .score-side { min-width:34px; }
+    .score-label { font-size:6px; }
+    .score-value { font-size:17px; }
+    .score-divider { font-size:13px; }
+    .top-actions { justify-self:end; gap:4px; }
+    .icon-btn { width:31px; height:31px; border-radius:9px; }
+    .icon-btn svg { width:15px; height:15px; }
+    .status {
+      top:45px; max-width:calc(100% - 24px); overflow:hidden;
+      font-size:7px; letter-spacing:.12em; text-overflow:ellipsis;
+    }
+    .library-link {
+      top:44px; left:8px; min-height:27px; padding:4px 8px;
+      border-radius:9px; font-size:10px;
+    }
+    .bottom-ui {
+      left:8px; transform:none; width:calc(100% - 16px);
+      bottom:max(5px,env(safe-area-inset-bottom)); gap:6px;
+    }
+    .hint {
+      max-width:calc(100% - 8px); padding:5px 8px;
+      border-radius:8px; font-size:8px; line-height:1.25;
+    }
+    .hint-right { display:none; }
+    .key { min-width:15px; height:15px; padding:0 3px; font-size:8px; margin:0 1px; }
+    #mobileHelp { display:inline; }
+    .overlay { padding:7px; overflow-y:auto; align-items:center; }
+    .dialog {
+      width:min(460px,calc(100vw - 20px));
+      max-height:calc(100vh - 14px); max-height:calc(100dvh - 14px);
+      overflow-y:auto; overscroll-behavior:contain;
+      padding:11px 17px; border-radius:16px;
+    }
+    .eyebrow { font-size:8px; }
+    h1 { font-size:31px; margin:5px 0 3px; }
+    .dialog p { margin:5px auto 8px; font-size:10px; line-height:1.35; }
+    .difficulty { gap:4px; margin-bottom:8px; padding:3px; }
+    .difficulty button { padding:6px 4px; font-size:9px; }
+    .sensitivity-control { margin-bottom:8px; padding:7px 9px; }
+    .sensitivity-heading { margin-bottom:3px; }
+    .sensitivity-heading label { font-size:9px; }
+    .sensitivity-heading output { font-size:10px; }
+    .sensitivity-control input[type="range"] { height:19px; }
+    .sensitivity-scale { font-size:7px; }
+    .sensitivity-note { display:none; }
+    .primary-btn { min-height:37px; font-size:10px; }
+    .secondary-btn { min-height:33px; margin-top:5px; font-size:9px; }
+    .dialog-foot { margin-top:7px; font-size:8px; }
+    .pvp-panel { gap:6px; margin:7px 0 2px; padding:8px; }
+    .pvp-pin { padding:6px; font-size:26px; }
+    #pvpPinInput { min-height:38px; font-size:21px; }
+  }
+
 
   .library-link { position:fixed; z-index:8; top:66px; left:16px; display:inline-flex; align-items:center; justify-content:center; min-height:38px; padding:8px 13px; border:1px solid var(--line); border-radius:12px; background:rgba(6,17,30,.78); color:var(--white); font-size:12px; font-weight:800; text-decoration:none; backdrop-filter:blur(10px); pointer-events:auto; }
   .library-link:hover { background:rgba(40,75,102,.8); }
@@ -369,7 +439,7 @@
     camera.lookAt(0, 1.0, 0);
     renderer = new THREE.WebGLRenderer({ antialias:true, alpha:false, powerPreference:'high-performance' });
     renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.7));
-    renderer.setSize(innerWidth, innerHeight);
+    renderer.setSize(Math.max(1,stage.clientWidth||innerWidth), Math.max(1,stage.clientHeight||innerHeight));
     renderer.shadowMap.enabled = true;
     renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -442,6 +512,11 @@
     onResize();
     resetBallPosition();
     window.addEventListener('resize', onResize, {passive:true});
+    window.visualViewport?.addEventListener('resize',onResize,{passive:true});
+    if('ResizeObserver' in window){
+      const stageResizeObserver=new ResizeObserver(onResize);
+      stageResizeObserver.observe(stage);
+    }
     renderer.domElement.addEventListener('pointerdown', onPointerDown);
     renderer.domElement.addEventListener('pointermove', onPointerMove);
     renderer.domElement.addEventListener('pointerup', onPointerUp);
@@ -451,13 +526,19 @@
   }
   function onResize() {
     if(!renderer || !camera) return;
-    camera.aspect=innerWidth/innerHeight;
-    camera.fov = innerWidth < 650 ? 48 : 43;
-    camera.position.set(0,innerWidth<650?6.5:5.8,(netRole==='guest'?-1:1)*(innerWidth<650?9.6:8.4));
+    const rect=stage.getBoundingClientRect();
+    const width=Math.max(1,Math.round(rect.width||window.innerWidth));
+    const height=Math.max(1,Math.round(rect.height||window.innerHeight));
+    const compactLandscape=height<=600&&width>height;
+    const compactMobile=width<650||compactLandscape;
+    camera.aspect=width/height;
+    camera.fov=compactMobile?48:43;
+    camera.position.set(0,compactLandscape?5.55:(compactMobile?6.5:5.8),
+      (netRole==='guest'?-1:1)*(compactLandscape?8.9:(compactMobile?9.6:8.4)));
     camera.lookAt(0,1,0);
     camera.updateProjectionMatrix();
-    renderer.setSize(innerWidth,innerHeight);
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,1.7));
+    renderer.setSize(width,height);
   }
   function resetBallPosition() {
     ball.position.set(0,1.48,1.38);
