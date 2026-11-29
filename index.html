@@ -1,0 +1,211 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <meta name="description" content="Uma coleção de jogos para jogar diretamente no navegador.">
+  <title>Kaio Games — Minha coleção</title>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #090d18;
+      --panel: #111a2d;
+      --panel-hover: #18243b;
+      --text: #f3f6ff;
+      --muted: #9aa8c3;
+      --accent: #7c9cff;
+      --accent-2: #a78bfa;
+      --line: rgba(255,255,255,.09);
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: var(--text);
+      background:
+        radial-gradient(ellipse at 15% 0%, rgba(75,104,190,.22), transparent 38rem),
+        radial-gradient(ellipse at 90% 20%, rgba(133,82,190,.15), transparent 32rem),
+        var(--bg);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    a { color: inherit; text-decoration: none; }
+    .wrap { width: min(1120px, calc(100% - 40px)); margin: auto; }
+    header {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 20px; padding: 25px 0; border-bottom: 1px solid var(--line);
+    }
+    .brand { display: flex; align-items: center; gap: 12px; font-weight: 800; letter-spacing: -.04em; }
+    .brand-mark {
+      display: grid; place-items: center; width: 42px; height: 42px;
+      border-radius: 13px; background: linear-gradient(135deg, var(--accent), var(--accent-2));
+      color: #081020; font-size: 22px;
+    }
+    .brand-name { font-size: 18px; }
+    nav { display: flex; gap: 20px; color: var(--muted); font-size: 14px; }
+    nav a:hover { color: var(--text); }
+    .hero { padding: 76px 0 48px; }
+    .eyebrow {
+      display: inline-flex; align-items: center; gap: 8px; color: #b9c9ff;
+      background: rgba(124,156,255,.12); border: 1px solid rgba(124,156,255,.22);
+      border-radius: 999px; padding: 7px 12px; font-size: 12px; font-weight: 700;
+      letter-spacing: .08em; text-transform: uppercase;
+    }
+    h1 { margin: 20px 0 12px; max-width: 740px; font-size: clamp(38px, 7vw, 66px); line-height: 1.03; letter-spacing: -.055em; }
+    h1 span {
+      background: linear-gradient(90deg, #91adff, #c2a5ff);
+      -webkit-background-clip: text; background-clip: text; color: transparent;
+    }
+    .hero p { max-width: 610px; margin: 0; color: var(--muted); font-size: 17px; line-height: 1.7; }
+    .toolbar { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 12px 0 22px; }
+    .section-title { margin: 0; font-size: 23px; letter-spacing: -.03em; }
+    .count { color: var(--muted); font-size: 13px; }
+    .search {
+      width: min(300px, 100%); padding: 12px 15px; border-radius: 12px;
+      border: 1px solid var(--line); outline: none; background: rgba(17,26,45,.8);
+      color: var(--text); font: inherit;
+    }
+    .search:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(124,156,255,.12); }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(245px, 1fr)); gap: 18px; padding-bottom: 70px; }
+    .game {
+      overflow: hidden; border: 1px solid var(--line); border-radius: 18px;
+      background: linear-gradient(160deg, rgba(20,31,53,.96), rgba(13,20,35,.96));
+      transition: transform .2s ease, border-color .2s ease, background .2s ease;
+    }
+    .game:hover { transform: translateY(-5px); border-color: rgba(124,156,255,.45); background: var(--panel-hover); }
+    .cover {
+      display: grid; place-items: center; height: 155px; position: relative;
+      background: linear-gradient(135deg, rgba(76,111,205,.3), rgba(148,93,194,.25));
+      font-size: 58px;
+    }
+    .cover::after { content: ""; position: absolute; inset: 0; background: linear-gradient(0deg, rgba(9,13,24,.25), transparent 65%); }
+    .game-body { padding: 18px; }
+    .game h3 { margin: 0 0 8px; font-size: 18px; }
+    .game p { min-height: 42px; margin: 0 0 17px; color: var(--muted); font-size: 13px; line-height: 1.6; }
+    .play {
+      display: flex; justify-content: center; align-items: center; gap: 8px;
+      width: 100%; padding: 11px 14px; border-radius: 11px;
+      background: linear-gradient(90deg, #7798ff, #a58af3); color: #091020;
+      font-weight: 800; font-size: 13px;
+    }
+    .play:hover { filter: brightness(1.1); }
+    .empty {
+      grid-column: 1/-1; padding: 44px 20px; text-align: center;
+      border: 1px dashed var(--line); border-radius: 18px; color: var(--muted);
+    }
+    footer { border-top: 1px solid var(--line); padding: 22px 0 30px; color: var(--muted); font-size: 12px; text-align: center; }
+    @media (max-width: 600px) {
+      .wrap { width: min(100% - 28px, 1120px); }
+      header { padding: 18px 0; }
+      nav { gap: 12px; font-size: 12px; }
+      .hero { padding: 55px 0 34px; }
+      .toolbar { align-items: stretch; flex-direction: column; }
+      .search { width: 100%; }
+    }
+  </style>
+</head>
+<body>
+  <header class="wrap">
+    <a class="brand" href="./" aria-label="Kaio Games, página inicial">
+      <span class="brand-mark">K</span>
+      <span class="brand-name">KAIO GAMES</span>
+    </a>
+    <nav aria-label="Navegação principal">
+      <a href="#jogos">Jogos</a>
+      <a href="https://github.com/kaio2571/jogos" target="_blank" rel="noopener noreferrer">GitHub ↗</a>
+    </nav>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <span class="eyebrow">🎮 coleção pessoal</span>
+      <h1>Seu próximo jogo<br><span>começa aqui.</span></h1>
+      <p>Um espaço para reunir meus jogos e experiências interativas. Escolha um jogo e divirta-se direto no navegador.</p>
+    </section>
+
+    <section id="jogos" aria-labelledby="games-title">
+      <div class="toolbar">
+        <div>
+          <h2 class="section-title" id="games-title">Explorar jogos</h2>
+          <div class="count" id="game-count">Carregando coleção...</div>
+        </div>
+        <input class="search" id="search" type="search" placeholder="Buscar um jogo..." aria-label="Buscar jogos">
+      </div>
+      <div class="grid" id="game-grid"></div>
+    </section>
+  </main>
+
+  <footer class="wrap">Feito para jogar. © <span id="year"></span> Kaio Games.</footer>
+
+  <script>
+    /*
+      COMO ADICIONAR UM JOGO:
+      1. Envie o arquivo HTML do jogo para este repositório.
+      2. Adicione uma entrada abaixo, usando o caminho do arquivo.
+      Exemplo:
+      { title: "Meu jogo", description: "Uma aventura nova.", file: "meu-jogo.html", icon: "🚀" }
+    */
+    const games = [
+      // Adicione seus jogos aqui.
+      // { title: "Cobrinha 3D", description: "Uma aventura em três dimensões.", file: "cobrinha-3d-multi.html", icon: "🐍" },
+    ];
+
+    const grid = document.getElementById("game-grid");
+    const count = document.getElementById("game-count");
+    const search = document.getElementById("search");
+
+    function renderGames(query = "") {
+      const normalized = query.trim().toLocaleLowerCase("pt-BR");
+      const filtered = games.filter(game =>
+        (game.title + " " + game.description).toLocaleLowerCase("pt-BR").includes(normalized)
+      );
+
+      count.textContent = games.length === 1 ? "1 jogo na coleção" : games.length + " jogos na coleção";
+      grid.replaceChildren();
+
+      if (!filtered.length) {
+        const empty = document.createElement("div");
+        empty.className = "empty";
+        empty.textContent = games.length
+          ? "Nenhum jogo encontrado. Tente outra busca."
+          : "Sua coleção está pronta para receber jogos. Adicione os arquivos HTML ao repositório e registre-os na lista games dentro deste arquivo.";
+        grid.appendChild(empty);
+        return;
+      }
+
+      filtered.forEach(game => {
+        const card = document.createElement("article");
+        card.className = "game";
+
+        const cover = document.createElement("div");
+        cover.className = "cover";
+        cover.setAttribute("aria-hidden", "true");
+        cover.textContent = game.icon || "🎮";
+
+        const body = document.createElement("div");
+        body.className = "game-body";
+
+        const title = document.createElement("h3");
+        title.textContent = game.title;
+
+        const description = document.createElement("p");
+        description.textContent = game.description || "Jogue esta experiência diretamente no navegador.";
+
+        const link = document.createElement("a");
+        link.className = "play";
+        link.href = game.file;
+        link.textContent = "Jogar agora →";
+        link.setAttribute("aria-label", "Jogar " + game.title);
+
+        body.append(title, description, link);
+        card.append(cover, body);
+        grid.appendChild(card);
+      });
+    }
+
+    search.addEventListener("input", event => renderGames(event.target.value));
+    document.getElementById("year").textContent = new Date().getFullYear();
+    renderGames();
+  </script>
+</body>
+</html>
