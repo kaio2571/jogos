@@ -87,9 +87,9 @@ button{ -webkit-tap-highlight-color:transparent}
 @media(max-width:390px){.score-panel{padding:7px 8px}.hud-actions{gap:5px}#touch-controls{padding:0 12px}#touch-controls button{width:47px;height:47px}}
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important}}
 
-.library-link{position:fixed;z-index:10;top:max(66px,calc(env(safe-area-inset-top) + 66px));left:16px;display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 13px;border:1px solid color-mix(in srgb,var(--fg) 20%,transparent);border-radius:12px;background:var(--panel);color:var(--fg);font-size:12px;font-weight:800;text-decoration:none;backdrop-filter:blur(10px);box-shadow:0 5px 18px #00000018}
+.library-link{position:fixed;z-index:10;top:calc(max(14px,env(safe-area-inset-top)) + 58px);left:clamp(12px,3vw,28px);display:inline-flex;align-items:center;justify-content:center;min-height:38px;padding:8px 13px;border:1px solid color-mix(in srgb,var(--fg) 20%,transparent);border-radius:12px;background:var(--panel);color:var(--fg);font-size:12px;font-weight:800;text-decoration:none;backdrop-filter:blur(10px);box-shadow:0 5px 18px #00000018}
 .library-link:hover{background:color-mix(in srgb,var(--fg) 10%,var(--panel))}
-@media(max-width:700px),(pointer:coarse){.library-link{top:max(54px,calc(env(safe-area-inset-top) + 54px));left:10px;min-height:34px;padding:7px 10px;font-size:11px}}
+@media(max-width:700px),(pointer:coarse){.library-link{top:calc(max(9px,env(safe-area-inset-top)) + 52px);left:10px;min-height:34px;padding:7px 10px;font-size:11px}}
 </style>
 </head>
 <body>
