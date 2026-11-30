@@ -484,14 +484,14 @@ body{min-width:0;min-height:0;overflow:hidden}
  #dock{padding-left:5px;padding-right:5px;gap:4px}
  #dock>.btn{font-size:9px}
 }
-</style>
+#ambienceBtn{border:1px solid rgba(226,211,164,.38);border-radius:12px;background:rgba(31,67,54,.94);color:#f5edcf;padding:8px 12px;font:600 12px system-ui;cursor:pointer;white-space:nowrap}#ambienceBtn[aria-pressed="true"]{background:rgba(92,126,76,.97)}@media(max-width:760px){#ambienceBtn{font-size:10px;padding:6px 8px}}</style>
 <meta name="application-name" content="Cultive um Jardim V15">
 </head>
 <body>
 <div id="stage">
   <canvas id="cv"></canvas>
   <div id="camera-controls" aria-label="Controles da câmera"><button type="button" data-camera="left" aria-label="Girar câmera para a esquerda">↶</button><button type="button" data-camera="right" aria-label="Girar câmera para a direita">↷</button><button type="button" data-camera="zoom-in" aria-label="Aproximar câmera">＋</button><button type="button" data-camera="zoom-out" aria-label="Afastar câmera">－</button><button type="button" data-camera="reset" aria-label="Centralizar câmera">⌂</button></div>
-  <div id="hud" aria-live="polite"><div id="mon" title="Moedas disponíveis">● 25</div><div id="wea">☀️ Céu limpo</div><div id="bas">🧺 Cesta 0</div></div>
+  <div id="hud" aria-live="polite"><div id="mon" title="Moedas disponíveis">● 25</div><div id="wea">☀️ Céu limpo</div><div id="bas">🧺 Cesta 0</div><button id="ambienceBtn" type="button" aria-pressed="false">♫ Sons da floresta</button></div>
   <div id="toast"></div>
   <div id="shop" hidden><div class="card"><h2 class="market-header"><span>🌿 Mercado & expansão</span><button id="cl" class="market-close" type="button" aria-label="Fechar loja" title="Fechar loja">×</button></h2><div id="rows"></div><p id="rt"></p><p>Invista em sementes, acompanhe seu saldo e amplie sua propriedade para cultivar ainda mais.</p></div></div>
 </div>
@@ -815,8 +815,22 @@ for(let i=0;i<34;i++){
   const blade=new THREE.Mesh(grassBladeGeo,grassMat[(i+k)%grassMat.length]);
   blade.position.set((k-1)*.16,.27,(k%2)*.12);blade.rotation.z=(k-1)*.22;g.add(blade);
  }
- scenery.add(g);
+ 
+scenery.add(g);
 }
+const wildlife=new THREE.Group();scenery.add(wildlife);
+const birds=[],birdMat=new THREE.MeshLambertMaterial({color:0x394b43}),wingGeo=new THREE.SphereGeometry(1,8,6);
+for(let i=0;i<6;i++){const b=new THREE.Group(),body=new THREE.Mesh(new THREE.SphereGeometry(.13,8,6),birdMat);body.scale.set(1.5,.7,.7);b.add(body);const wings=[];for(const side of [-1,1]){const w=new THREE.Mesh(wingGeo,birdMat);w.scale.set(.4,.06,.2);w.position.z=side*.14;b.add(w);wings.push(w)}wildlife.add(b);birds.push({g:b,w:wings,p:i*1.8,s:.25+i*.03,r:9+i%3,h:5+i%2})}
+const butterflies=[];
+const butterflyMats=[0xf0c96b,0xd98ca8,0x9bb9df].map(c=>new THREE.MeshBasicMaterial({color:c,side:THREE.DoubleSide}));
+for(let i=0;i<8;i++){const b=new THREE.Group();for(const side of [-1,1]){const w=new THREE.Mesh(new THREE.CircleGeometry(.12,8),butterflyMats[i%3]);w.position.x=side*.1;b.add(w)}wildlife.add(b);butterflies.push({g:b,p:i*2,r:7+i%4})}
+const flowerMats=[0xf2d17a,0xe7a9bd,0xf1eee0].map(c=>new THREE.MeshLambertMaterial({color:c}));
+for(let i=0;i<36;i++){const a=i*2.4,r=8.4+i%6*.8,g=new THREE.Group();g.position.set(Math.cos(a)*r,0,Math.sin(a)*r);for(let k=0;k<5;k++){const p=new THREE.Mesh(new THREE.SphereGeometry(.07,6,5),flowerMats[i%3]);p.position.set(Math.cos(k*1.256)*.09,.22,Math.sin(k*1.256)*.09);g.add(p)}wildlife.add(g)}
+const fireflyCount=24,fireflyPositions=new Float32Array(fireflyCount*3),fireflyPhases=[];
+for(let i=0;i<fireflyCount;i++){fireflyPositions[i*3]=(Math.random()-.5)*24;fireflyPositions[i*3+1]=1+Math.random()*2;fireflyPositions[i*3+2]=(Math.random()-.5)*24;fireflyPhases.push(Math.random()*6.28)}
+const fireflyGeo=new THREE.BufferGeometry();fireflyGeo.setAttribute('position',new THREE.BufferAttribute(fireflyPositions,3));
+const fireflyMat=new THREE.PointsMaterial({color:0xe8f3a0,size:.13,transparent:true,opacity:0,depthWrite:false}),fireflies=new THREE.Points(fireflyGeo,fireflyMat);fireflies.frustumCulled=false;wildlife.add(fireflies);
+const lifeClock={time:0};
 
 const clouds=[];
 function makeCloud(x,y,z,s,drift){
@@ -1435,6 +1449,15 @@ const drops=new THREE.Points(dg,dmat);drops.frustumCulled=false;scene.add(drops)
 function fit(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
 const resizeObserver=typeof ResizeObserver!=='undefined'?new ResizeObserver(fit):null;if(resizeObserver)resizeObserver.observe(stage);else addEventListener('resize',fit,{passive:true});fit();
 
+
+let forestMaster=null,forestTimers=[],forestPlaying=false,forestStep=0;
+function ensureForestAudio(){AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(!forestMaster){forestMaster=AC.createGain();forestMaster.gain.value=.0001;forestMaster.connect(AC.destination)}if(AC.state==='suspended')AC.resume()}
+function forestTone(freq,start,dur,vol,wave){const o=AC.createOscillator(),g=AC.createGain(),f=AC.createBiquadFilter();o.type=wave||'sine';o.frequency.setValueAtTime(freq,start);f.type='lowpass';f.frequency.value=2000;g.gain.setValueAtTime(.0001,start);g.gain.exponentialRampToValueAtTime(vol,start+.08);g.gain.exponentialRampToValueAtTime(.0001,start+dur);o.connect(f);f.connect(g);g.connect(forestMaster);o.start(start);o.stop(start+dur+.04)}
+const forestNotes=[261.63,293.66,349.23,392,440,523.25],forestPattern=[0,2,4,3,1,4,2,5,3,2,4,1];
+function scheduleForestMusic(){if(!forestPlaying)return;const t=AC.currentTime+.08,n=forestNotes[forestPattern[forestStep%12]];forestTone(n/2,t,2.7,.012);forestTone(n,t+.05,1.8,.008,'triangle');forestStep++;forestTimers.push(setTimeout(scheduleForestMusic,2400))}
+function forestBirdCall(){if(!forestPlaying)return;const t=AC.currentTime+.02,f=1500+Math.random()*600;for(let j=0;j<3;j++){const o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(f+j*100,t+j*.14);o.frequency.exponentialRampToValueAtTime(f*.7,t+j*.14+.1);g.gain.setValueAtTime(.0001,t+j*.14);g.gain.exponentialRampToValueAtTime(.008,t+j*.14+.02);g.gain.exponentialRampToValueAtTime(.0001,t+j*.14+.15);o.connect(g);g.connect(forestMaster);o.start(t+j*.14);o.stop(t+j*.14+.17)}forestTimers.push(setTimeout(forestBirdCall,4000+Math.random()*4500))}
+function setForestAudio(on){const b=$('#ambienceBtn');if(on){try{ensureForestAudio();forestPlaying=true;forestMaster.gain.setTargetAtTime(.7,AC.currentTime,.8);scheduleForestMusic();forestBirdCall();b.setAttribute('aria-pressed','true');b.textContent='♫ Floresta ligada'}catch(e){toast('Áudio indisponível neste navegador')}}else{forestPlaying=false;forestTimers.forEach(clearTimeout);forestTimers=[];if(forestMaster&&AC)forestMaster.gain.setTargetAtTime(.0001,AC.currentTime,.25);b.setAttribute('aria-pressed','false');b.textContent='♫ Sons da floresta'}}
+$('#ambienceBtn').addEventListener('click',()=>setForestAudio(!forestPlaying));
 /* ---------- som e avisos ---------- */
 let AC;function beep(f,d,f2){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(t+d)}catch(e){}}
 let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
@@ -1555,6 +1578,12 @@ function renderEnvironment(vd){
  const velocity=wi===2?2:16;
  for(let i=0;i<DN;i++){let y=dp[i*3+1]-velocity*vd;if(y<0)y+=12;dp[i*3+1]=y}
  dg.attributes.position.needsUpdate=true;
+ lifeClock.time+=vd;const t=lifeClock.time;
+ birds.forEach(b=>{const a=t*b.s+b.p;b.g.position.set(Math.cos(a)*b.r,b.h+Math.sin(t*1.7+b.p)*.2,Math.sin(a)*b.r);b.g.rotation.y=-a;const f=Math.sin(t*10+b.p)*.5;b.w[0].rotation.z=f;b.w[1].rotation.z=-f});
+ butterflies.forEach(b=>{const a=t*.22+b.p;b.g.position.set(Math.cos(a)*b.r,.8+Math.sin(t*2+b.p)*.35,Math.sin(a)*b.r);b.g.rotation.y=-a;const f=Math.sin(t*12+b.p)*.7;b.g.children[0].rotation.y=f;b.g.children[1].rotation.y=-f});
+ fireflyMat.opacity=(wi===2 ? .72 : .08)*(.3+.6*(.5+.5*Math.sin(t*2.5)));
+ for(let i=0;i<fireflyCount;i++)fireflyPositions[i*3+1]=1.8+Math.sin(t*.8+fireflyPhases[i])*.7;
+ fireflyGeo.attributes.position.needsUpdate=true;
 }
 const cameraState={yaw:Math.PI/4,pitch:.72,distance:Math.max(17,16.5/cam.aspect),dragging:false,moved:false,lastX:0,lastY:0,pointerId:null};
 function renderCamera(){
