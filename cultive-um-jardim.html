@@ -19,8 +19,10 @@ body{display:flex;flex-direction:column;color:var(--text);font-family:"Baloo 2",
 #cv:focus,#cv:focus-visible{outline:none}
 #stage{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 #camera-controls{position:absolute;z-index:3;right:12px;bottom:12px;display:flex;gap:6px;pointer-events:auto}
-#camera-controls button{width:38px;height:38px;border:1px solid rgba(255,255,255,.65);border-radius:12px;background:rgba(24,48,32,.78);color:#fff;font:700 21px/1 system-ui;cursor:pointer;touch-action:manipulation;backdrop-filter:blur(6px)}
-#camera-controls button:active{transform:scale(.94)}
+#camera-controls button{width:38px;height:38px;display:grid;place-items:center;padding:0;border:1px solid rgba(225,239,218,.48);border-radius:12px;background:rgba(24,48,32,.82);color:#f7f7e9;cursor:pointer;touch-action:manipulation;backdrop-filter:blur(7px);-webkit-backdrop-filter:blur(7px);transition:background .16s,border-color .16s,transform .16s,box-shadow .16s}
+#camera-controls button svg{display:block;width:19px;height:19px;pointer-events:none}
+#camera-controls button:hover{background:rgba(65,104,72,.96);border-color:rgba(240,248,226,.82);box-shadow:0 3px 10px rgba(12,30,18,.2)}
+#camera-controls button:active{transform:scale(.92);background:rgba(85,130,83,.98)}
 #camera-controls button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #hud{position:absolute;top: max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
 #hud>div{background:rgba(17,39,27,.84);color:#f4f8e9;border:1px solid rgba(230,244,210,.24);border-radius:14px;padding:6px 13px;font-weight:800;font-size:14px;box-shadow:0 5px 18px rgba(10,30,15,.2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
@@ -430,7 +432,7 @@ body{min-width:0;min-height:0;overflow:hidden}
 }
 #dock>.btn{min-width:0;min-height:38px;white-space:normal;line-height:1.15}
 #camera-controls{right:max(10px,env(safe-area-inset-right));bottom:max(10px,env(safe-area-inset-bottom));gap:5px}
-#camera-controls button{width:clamp(30px,4vw,38px);height:clamp(30px,4vw,38px);border-radius:10px}
+#camera-controls button{width:clamp(30px,4vw,38px);height:clamp(30px,4vw,38px);border-radius:10px}#camera-controls button svg{width:clamp(15px,2.2vw,19px);height:clamp(15px,2.2vw,19px)}
 #hud{left:max(8px,env(safe-area-inset-left));right:max(8px,env(safe-area-inset-right));gap:6px}
 #hud>div{min-width:0;max-width:34%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 @media(min-width:1100px){
@@ -455,7 +457,7 @@ body{min-width:0;min-height:0;overflow:hidden}
  }
  #slots:has(.slot){grid-template-columns:repeat(12,minmax(72px,1fr))}
  #dock>.btn{min-height:38px;padding:6px 3px;font-size:clamp(9px,2.7vw,12px)}
- #camera-controls button{width:34px;height:34px;font-size:18px}
+ #camera-controls button{width:34px;height:34px}#camera-controls button svg{width:17px;height:17px}
 }
 @media(max-height:600px){
  #dock{
@@ -471,7 +473,7 @@ body{min-width:0;min-height:0;overflow:hidden}
  #slots .slot i{font-size:10px;line-height:11px}
  #dock>.btn{min-height:32px;padding:4px 3px;font-size:10px}
  #camera-controls{bottom:7px}
- #camera-controls button{width:30px;height:30px}
+ #camera-controls button{width:30px;height:30px}#camera-controls button svg{width:16px;height:16px}
 }
 @media(max-width:760px) and (orientation:landscape){
  #dock{grid-template-columns:repeat(4,minmax(0,1fr));grid-template-rows:42px auto}
@@ -490,7 +492,7 @@ body{min-width:0;min-height:0;overflow:hidden}
 <body>
 <div id="stage">
   <canvas id="cv"></canvas>
-  <div id="camera-controls" aria-label="Controles da câmera"><button type="button" data-camera="left" aria-label="Girar câmera para a esquerda">↶</button><button type="button" data-camera="right" aria-label="Girar câmera para a direita">↷</button><button type="button" data-camera="zoom-in" aria-label="Aproximar câmera">＋</button><button type="button" data-camera="zoom-out" aria-label="Afastar câmera">－</button><button type="button" data-camera="reset" aria-label="Centralizar câmera">⌂</button></div>
+  <div id="camera-controls" role="group" aria-label="Controles da câmera"><button type="button" data-camera="left" aria-label="Girar câmera para a esquerda" title="Girar câmera para a esquerda"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M3 7v6h6"/><path d="M3.05 13A9 9 0 1 0 5.64 5.64L3 8"/></svg></button><button type="button" data-camera="right" aria-label="Girar câmera para a direita" title="Girar câmera para a direita"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="M21 7v6h-6"/><path d="M20.95 13A9 9 0 1 1 18.36 5.64L21 8"/></svg></button><button type="button" data-camera="zoom-in" aria-label="Aproximar câmera" title="Aproximar câmera"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M11 8v6M8 11h6"/></svg></button><button type="button" data-camera="zoom-out" aria-label="Afastar câmera" title="Afastar câmera"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><circle cx="11" cy="11" r="8"/><path d="m21 21-4.35-4.35M8 11h6"/></svg></button><button type="button" data-camera="reset" aria-label="Centralizar câmera" title="Centralizar câmera"><svg viewBox="0 0 24 24" width="19" height="19" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" focusable="false"><path d="m3 10 9-7 9 7"/><path d="M5 9v11h14V9M9 20v-6h6v6"/></svg></button></div>
   <div id="hud" aria-live="polite"><div id="mon" title="Moedas disponíveis">● 25</div><div id="wea">☀️ Céu limpo</div><div id="bas">🧺 Cesta 0</div><button id="ambienceBtn" type="button" aria-pressed="false">♫ Sons da floresta</button></div>
   <div id="toast"></div>
   <div id="shop" hidden><div class="card"><h2 class="market-header"><span>🌿 Mercado & expansão</span><button id="cl" class="market-close" type="button" aria-label="Fechar loja" title="Fechar loja">×</button></h2><div id="rows"></div><p id="rt"></p><p>Invista em sementes, acompanhe seu saldo e amplie sua propriedade para cultivar ainda mais.</p></div></div>
