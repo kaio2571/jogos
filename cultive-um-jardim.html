@@ -1,0 +1,1247 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#78966f">
+<meta name="description" content="Cultive, colha e expanda seu jardim.">
+<title>Cultive um Jardim — V15.8 Modelos botânicos reconstruídos</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
+<style>
+:root{--sky:#bfe3ff;--ground:#7cc66b;--panel:rgba(255,255,255,.9);--text:#23361f;--muted:#5b6f55;--accent:#2f9e44;--line:rgba(35,54,31,.22);--coin:#a86d00;--lum:1;
+box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--sky:#1b2845;--ground:#2f5d3a;--panel:rgba(18,26,22,.9);--text:#e6f2e2;--muted:#9db79a;--accent:#6fd486;--line:rgba(200,240,200,.24);--coin:#ffd25a;--lum:.65}}
+:root[data-theme="dark"]{--sky:#1b2845;--ground:#2f5d3a;--panel:rgba(18,26,22,.9);--text:#e6f2e2;--muted:#9db79a;--accent:#6fd486;--line:rgba(200,240,200,.24);--coin:#ffd25a;--lum:.65}
+html,body{height:100%;margin:0;background:var(--sky)}
+body{display:flex;flex-direction:column;color:var(--text);font-family:"Baloo 2",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
+#stage{flex:1;min-height:0;min-width:0;position:relative;overflow:hidden}
+#cv{display:block;width:100%;height:100%;cursor:pointer;touch-action:pan-y}
+#hud{position:absolute;top: max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
+#hud>div{background:rgba(17,39,27,.84);color:#f4f8e9;border:1px solid rgba(230,244,210,.24);border-radius:14px;padding:6px 13px;font-weight:800;font-size:14px;box-shadow:0 5px 18px rgba(10,30,15,.2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
+#wea{ text-align:center }
+#mon{color:var(--coin);font-size:20px!important;font-weight:800}
+#toast{position:absolute;bottom:10px;left:50%;transform:translateX(-50%);background:var(--panel);border:1px solid var(--line);padding:6px 14px;border-radius:999px;font-size:14px;opacity:0;transition:opacity .3s;pointer-events:none;max-width:94%;text-align:center}
+#toast.on{opacity:1}
+#dock{display:flex;flex-wrap:wrap;gap:9px;padding:10px 13px max(12px,env(safe-area-inset-bottom));background:linear-gradient(180deg,#f4f0df 0%,#e8e2c9 100%);border-top:1px solid rgba(72,91,53,.22);box-shadow:0 -7px 24px rgba(28,48,25,.16)}
+#slots{display:flex;gap:8px;width:100%}
+.slot{flex:1;min-width:0;background:linear-gradient(180deg,#fffdf4,#eee9d7);border:1px solid #c9c5aa;border-radius:14px;color:#34452d;font:inherit;font-size:12px;padding:7px 3px;cursor:pointer;display:grid;justify-items:center;line-height:1.15;box-shadow:0 2px 5px rgba(44,58,33,.07);transition:border-color .15s,background .15s,transform .15s;touch-action:manipulation}
+.slot.sel{border:2px solid #4baf66;background:linear-gradient(180deg,#f4fff0,#dff1d8);box-shadow:0 0 0 3px rgba(76,175,102,.15),0 3px 8px rgba(44,90,48,.12)}
+.slot .slot-icon{display:block;font-size:19px;line-height:1.05;margin-bottom:3px;filter:drop-shadow(0 1px 1px rgba(40,55,30,.12))}
+.slot i{font-style:normal;font-weight:800;font-size:15px}
+.btn{flex:1;min-height:42px;font:inherit;font-weight:700;font-size:14px;color:var(--text);background:none;border:2px solid var(--line);border-radius:12px;padding:8px 10px;cursor:pointer;touch-action:manipulation;transition:transform .12s,filter .12s,background .12s}
+.btn:active,.slot:active{transform:scale(.97)}
+.btn.pri{background:var(--accent);border-color:var(--accent);color:#fff}
+.btn:disabled{opacity:1;cursor:default;background:#e8e5d9;color:#929384;border-color:#d6d2c4;box-shadow:none;filter:none}
+#hv{background:linear-gradient(180deg,#fff8df,#f0e4bd);border-color:#d8c58c;color:#69511f}
+#sl{background:linear-gradient(180deg,#e9f4ff,#dceaf5);border-color:#b9cddd;color:#294d67}
+#sp{color:#123d22!important}
+#hv:disabled,#sl:disabled{background:#e8e5d9;color:#929384;border-color:#d6d2c4}
+.btn:focus-visible,.slot:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+#shop{position:absolute;inset:0;z-index:4;display:flex;align-items:center;justify-content:center;padding:clamp(10px,3vw,22px);background:rgba(9,25,16,.62);backdrop-filter:blur(9px);-webkit-backdrop-filter:blur(9px)}
+#shop[hidden]{display:none}
+.card{background:linear-gradient(155deg,#fffef5 0%,#f1eedf 58%,#e9ead8 100%);color:#2e422d;border:1px solid rgba(255,255,255,.9);border-radius:24px;padding:19px;width:min(500px,100%);max-height:min(94%,690px);overflow:auto;box-shadow:0 25px 80px rgba(5,20,10,.48);-webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.card h2{margin:0 0 7px;padding:0 0 12px;font-size:23px;color:#29472e;border-bottom:2px solid #d9dfc9;display:flex;align-items:center;gap:9px}
+.market-subtitle{font-size:12px;color:#71806b;margin:0 0 12px}
+.market-wallet{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;margin:0 0 10px;border-radius:13px;background:linear-gradient(110deg,#e2efd9,#d2e5c8);border:1px solid #c5d9b9;color:#345638;font-size:13px;font-weight:800}
+.market-section{font-size:10px;letter-spacing:1.15px;text-transform:uppercase;color:#849176;font-weight:900;padding:9px 3px 4px}
+.row{display:flex;justify-content:space-between;align-items:center;gap:12px;padding:10px 8px;border:1px solid #dce0cf;border-radius:15px;margin:6px 0;background:rgba(255,255,248,.72);min-height:70px;box-shadow:0 2px 6px rgba(50,70,39,.045)}
+.row .crop-info{display:flex;align-items:center;gap:10px;min-width:0}
+.crop-icon{width:43px;height:43px;flex:0 0 43px;border-radius:14px;display:grid;place-items:center;background:linear-gradient(145deg,#e7f2dd,#d2e6c7);font-size:24px;box-shadow:inset 0 0 0 1px rgba(72,110,58,.13),0 3px 8px rgba(44,75,39,.08)}
+.row span{display:grid;min-width:0}.row b{font-size:14px;color:#2d432e}.row small{color:#72806a;font-size:11.5px;line-height:1.35;margin-top:2px}
+.row .btn{flex:none;white-space:nowrap;min-width:76px;min-height:38px;background:linear-gradient(180deg,#fffdf4,#e7ecd9);color:#36563a;border-color:#c3d0b7;font-size:12px}
+.row .btn:not(:disabled){background:linear-gradient(180deg,#e4f4d8,#cce8bd);border-color:#a9c99a;color:#285332}
+.row .btn:disabled{background:#eeeee7;color:#9a9e90;border-color:#dedfd4}
+.market-progress{height:7px;background:#d9dfcf;border-radius:99px;overflow:hidden;margin-top:7px}
+.market-progress i{display:block;height:100%;background:linear-gradient(90deg,#83c96e,#3e9b57);border-radius:99px}
+.market-hint{display:flex;gap:8px;align-items:flex-start;padding:10px 11px;margin:10px 0;border-radius:13px;background:#e9efdf;color:#64765b;font-size:11.5px;line-height:1.4}
+.card p{color:#71806b;font-size:12px;margin:10px 2px}
+#rt{font-weight:800;color:#557a46!important;background:#e7efdc;border:1px solid #d5e2c9;border-radius:11px;padding:9px 11px}
+#cl{background:linear-gradient(180deg,#416f49,#315c3a);color:#fff;border:0;box-shadow:0 4px 10px rgba(39,84,48,.2);min-height:43px}
+.pop{position:fixed;pointer-events:none;max-width:min(78vw,320px);padding:5px 9px;border:1px solid rgba(210,226,194,.35);border-radius:10px;background:rgba(31,53,40,.9);color:#f4f5df;font-weight:800;font-size:13px;line-height:1.25;text-align:center;white-space:normal;box-shadow:0 4px 14px rgba(0,0,0,.18);animation:fl 1.35s ease-out forwards;z-index:5}
+@keyframes fl{from{opacity:1;transform:translate(-50%,0)}to{opacity:0;transform:translate(-50%,-70px)}}
+@media (max-width:560px){
+  #hud{left:8px;right:8px;top:8px;gap:5px}
+  #hud>div{padding:5px 8px;font-size:12px;border-radius:11px}
+  #mon{font-size:16px!important}
+  #dock{gap:6px;padding:7px 8px max(9px,env(safe-area-inset-bottom))}
+  .slot{font-size:10.5px;padding:5px 1px}
+  .slot i{font-size:14px}
+  .btn{font-size:12px;min-height:40px;padding:7px 5px}
+  .card{padding:14px;border-radius:18px;width:min(460px,100%)}
+  .card h2{font-size:19px;margin-bottom:8px}
+  .row{min-height:58px;padding:7px 6px}.market-wallet{padding:8px 10px}.crop-icon{width:36px;height:36px;flex-basis:36px}
+  .crop-icon{width:34px;height:34px;flex-basis:34px;font-size:20px}
+  #toast{bottom:8px;font-size:12px;max-width:92vw}
+}
+@media (max-height:520px) and (orientation:landscape){
+  #dock{padding-top:5px;padding-bottom:max(6px,env(safe-area-inset-bottom));gap:5px}
+  .slot{font-size:10px;padding:3px 1px}
+  .slot u{width:9px;height:9px}
+  .btn{min-height:34px;padding:4px 6px}
+  #hud{top:5px}
+}
+@media (prefers-reduced-motion:reduce){.pop{animation-duration:.01s}.btn,.slot{transition:none}}
+
+/* ---------- paleta botânica refinada V7 ---------- */
+:root{
+ --sky:#c7d9d0;--ground:#78966f;--panel:rgba(250,248,237,.96);
+ --text:#293c32;--muted:#718074;--accent:#477d58;
+ --line:rgba(54,77,60,.20);--coin:#a66b28;--lum:1.08;
+ color-scheme:light;
+}
+@media (prefers-color-scheme:dark){
+ :root:not([data-theme="light"]){
+  --sky:#253b3a;--ground:#344f40;--panel:rgba(25,39,33,.96);
+  --text:#edf1df;--muted:#b1c0aa;--accent:#83b982;
+  --line:rgba(213,229,198,.2);--coin:#e8c477;--lum:.78;
+  color-scheme:dark;
+ }
+}
+:root[data-theme="dark"]{
+ --sky:#253b3a;--ground:#344f40;--panel:rgba(25,39,33,.96);
+ --text:#edf1df;--muted:#b1c0aa;--accent:#83b982;
+ --line:rgba(213,229,198,.2);--coin:#e8c477;--lum:.78;
+ color-scheme:dark;
+}
+#hud>div{background:rgba(35,57,46,.88);border-color:rgba(239,232,204,.24);box-shadow:0 6px 20px rgba(28,43,34,.24)}
+#dock{background:linear-gradient(180deg,#f4f1e5 0%,#e6e1ce 100%);border-top-color:#c8c7ad;box-shadow:0 -8px 25px rgba(38,55,42,.19)}
+.slot{background:linear-gradient(180deg,#fffef8 0%,#eeecdf 100%);border-color:#d0cdb8;color:#3d5143;box-shadow:0 3px 8px rgba(54,69,49,.08)}
+.slot.sel{background:linear-gradient(180deg,#edf7e8 0%,#d8e9d1 100%);border-color:#5b9566;box-shadow:0 0 0 3px rgba(83,139,91,.14),0 4px 10px rgba(54,92,58,.12)}
+.slot .slot-icon{filter:drop-shadow(0 2px 1px rgba(40,55,30,.16))}
+#hv{background:linear-gradient(180deg,#f8edca,#ead9a8);border-color:#d5bd7d;color:#66501f}
+#sl{background:linear-gradient(180deg,#e5eff0,#d1e1df);border-color:#b4ceca;color:#315b59}
+#sp{background:linear-gradient(180deg,#76b982,#4e9663);border-color:#438557;color:#f8fff0!important;box-shadow:0 3px 10px rgba(53,111,68,.2)}
+#hv:disabled,#sl:disabled{background:#e7e5dc;color:#92978b;border-color:#d3d1c5}
+.card{background:linear-gradient(150deg,#fffef7 0%,#f3f0e2 58%,#e8eadb 100%);border-color:rgba(255,255,255,.92);color:#304438}
+.card h2{color:#365b43;border-bottom-color:#d6dfcd}
+.market-wallet{background:linear-gradient(110deg,#e6efdc,#d3e4ca);border-color:#c2d5b8;color:#365a3e}
+.market-section{color:#829078}
+.row{background:rgba(255,255,249,.82);border-color:#dce1d2}
+.crop-icon{background:linear-gradient(145deg,#edf2df,#dce8d0);box-shadow:inset 0 0 0 1px rgba(72,110,58,.12),0 3px 8px rgba(44,75,39,.08)}
+.row .btn:not(:disabled){background:linear-gradient(180deg,#e9f3df,#d5e8c9);border-color:#b8d0aa;color:#345b3d}
+.market-progress{background:#dce3d4}
+.market-progress i{background:linear-gradient(90deg,#a9c77c,#568d5c)}
+.market-hint{background:#edf0e3;color:#647663}
+#rt{color:#55765a!important;background:#e8efdf;border-color:#d4e0ca}
+#cl{background:linear-gradient(180deg,#527e5c,#365f46);color:#fff}
+.btn:focus-visible,.slot:focus-visible{outline-color:#b18b4f}
+@media (prefers-color-scheme:dark){
+ :root:not([data-theme="light"]) #dock{background:linear-gradient(180deg,#263b32,#1d3029);border-top-color:#526657}
+ :root:not([data-theme="light"]) .slot{background:linear-gradient(180deg,#34483b,#293d33);color:#e8efdc;border-color:#526653}
+ :root:not([data-theme="light"]) .slot.sel{background:linear-gradient(180deg,#405f46,#304d39);border-color:#8fbd83}
+ :root:not([data-theme="light"]) #hv{background:linear-gradient(180deg,#6d603b,#594d30);color:#fff0c5;border-color:#9c8956}
+ :root:not([data-theme="light"]) #sl{background:linear-gradient(180deg,#36595a,#294748);color:#e0f1ed;border-color:#557b78}
+ :root:not([data-theme="light"]) #sp{background:linear-gradient(180deg,#639b6c,#427c54);color:#fff}
+ :root:not([data-theme="light"]) .card{background:linear-gradient(150deg,#293e33,#21352d);color:#e8efdf;border-color:#536a54}
+ :root:not([data-theme="light"]) .card h2,:root:not([data-theme="light"]) .row b{color:#e4efdc}
+ :root:not([data-theme="light"]) .row{background:rgba(52,72,57,.72);border-color:#536650}
+ :root:not([data-theme="light"]) .row small,:root:not([data-theme="light"]) .market-section{color:#b2c2a7}
+ :root:not([data-theme="light"]) .market-wallet{background:linear-gradient(110deg,#344d3a,#2b4434);border-color:#526c50;color:#e1efd7}
+ :root:not([data-theme="light"]) .crop-icon{background:linear-gradient(145deg,#405a40,#304b37)}
+ :root:not([data-theme="light"]) .market-hint,:root:not([data-theme="light"]) #rt{background:#354a39;color:#c8d8bc!important;border-color:#53694d}
+}
+:root[data-theme="dark"] #dock{background:linear-gradient(180deg,#263b32,#1d3029);border-top-color:#526657}
+:root[data-theme="dark"] .slot{background:linear-gradient(180deg,#34483b,#293d33);color:#e8efdc;border-color:#526653}
+:root[data-theme="dark"] .slot.sel{background:linear-gradient(180deg,#405f46,#304d39);border-color:#8fbd83}
+:root[data-theme="dark"] #hv{background:linear-gradient(180deg,#6d603b,#594d30);color:#fff0c5;border-color:#9c8956}
+:root[data-theme="dark"] #sl{background:linear-gradient(180deg,#36595a,#294748);color:#e0f1ed;border-color:#557b78}
+:root[data-theme="dark"] #sp{background:linear-gradient(180deg,#639b6c,#427c54);color:#fff}
+:root[data-theme="dark"] .card{background:linear-gradient(150deg,#293e33,#21352d);color:#e8efdf;border-color:#536a54}
+:root[data-theme="dark"] .card h2,:root[data-theme="dark"] .row b{color:#e4efdc}
+:root[data-theme="dark"] .row{background:rgba(52,72,57,.72);border-color:#536650}
+:root[data-theme="dark"] .row small,:root[data-theme="dark"] .market-section{color:#b2c2a7}
+:root[data-theme="dark"] .market-wallet{background:linear-gradient(110deg,#344d3a,#2b4434);border-color:#526c50;color:#e1efd7}
+:root[data-theme="dark"] .crop-icon{background:linear-gradient(145deg,#405a40,#304b37)}
+:root[data-theme="dark"] .market-hint,:root[data-theme="dark"] #rt{background:#354a39;color:#c8d8bc!important;border-color:#53694d}
+
+
+/* Inventário dinâmico: exibe exclusivamente sementes com quantidade disponível. */
+#slots{align-items:stretch;justify-content:flex-start;min-height:0}
+#slots:has(.slot){width:100%}
+#slots .slot{flex:0 1 156px;max-width:calc(20% - 7px);min-width:86px}
+.inventory-empty{
+ width:100%;min-height:44px;display:flex;align-items:center;justify-content:center;
+ padding:8px 12px;border:1px dashed #9baa91;border-radius:12px;
+ color:var(--muted);background:rgba(120,150,111,.10);font-size:12px;text-align:center;
+}
+@media(max-width:560px){
+ #slots{gap:6px;flex-wrap:wrap}
+ #slots .slot{flex:1 1 82px;max-width:calc(33.333% - 4px);min-width:78px}
+ .inventory-empty{font-size:11px;min-height:40px}
+}
+
+
+/* Sistema de biomassa: o tamanho visual comunica a variação individual da colheita. */
+#sl[title]{cursor:pointer}
+
+
+/* Loja V10: estados de compra inequívocos e fechamento sempre acessível. */
+.card{position:relative;padding-top:14px}
+.card .market-header{
+ position:sticky;top:-14px;z-index:3;margin:-14px -2px 10px;padding:13px 2px 12px;
+ background:linear-gradient(155deg,#293e33 0%,#21352d 100%);color:#edf3e5;
+ border-bottom:1px solid rgba(215,231,198,.22);border-radius:12px;
+ display:flex;align-items:center;justify-content:space-between;gap:12px;
+}
+.market-close{
+ width:36px;height:36px;flex:0 0 36px;border-radius:11px;border:1px solid rgba(239,247,226,.28);
+ background:rgba(255,255,255,.10);color:#fff;font-size:27px;line-height:1;
+ display:grid;place-items:center;cursor:pointer;transition:background .16s,transform .16s;
+}
+.market-close:hover{background:rgba(255,255,255,.2);transform:scale(1.04)}
+.market-close:focus-visible{outline:3px solid #d7c17e;outline-offset:2px}
+.market-availability{
+ display:flex;align-items:center;gap:6px;padding:8px 10px;margin:0 0 9px;
+ border-radius:10px;background:rgba(112,157,96,.13);border:1px solid rgba(133,174,112,.3);
+ color:var(--text);font-size:11px
+}
+.availability-dot{width:8px;height:8px;flex:0 0 8px;border-radius:50%;background:#72bd79;box-shadow:0 0 0 3px rgba(114,189,121,.14)}
+.market-item{transition:opacity .16s,border-color .16s,background .16s}
+.market-item.affordable{border-color:#78ad78;background:linear-gradient(105deg,rgba(96,153,91,.17),rgba(255,255,249,.84))}
+.market-item.unaffordable{border-color:rgba(139,145,128,.35);background:rgba(115,121,108,.075)}
+.market-item.unaffordable .crop-icon{filter:grayscale(.65);opacity:.72}
+.purchase-state{display:inline-flex;margin-top:4px;font-size:10px;font-style:normal;font-weight:800;letter-spacing:.15px;color:#9a6c37}
+.market-item.affordable .purchase-state{color:#3c8951}
+.market-buy{min-width:112px!important;max-width:150px;white-space:normal!important;line-height:1.2;padding:8px 9px!important;font-weight:800!important}
+.market-buy:not(:disabled){background:linear-gradient(180deg,#dff4d9,#bfe4b7)!important;border:1px solid #79b47b!important;color:#245b35!important;box-shadow:0 2px 7px rgba(53,111,68,.12)}
+.market-buy:disabled{background:#e3e3dc!important;border:1px solid #c9cbc0!important;color:#777d70!important;opacity:1!important}
+@media(max-width:560px){
+ .card .market-header{top:-14px;font-size:19px}
+ .market-buy{min-width:94px!important;max-width:116px;font-size:10px!important}
+ .purchase-state{font-size:9px}
+}
+:root[data-theme="dark"] .market-availability{color:#e4efdc;background:rgba(117,163,105,.14);border-color:#526c50}
+:root[data-theme="dark"] .market-item.affordable{background:linear-gradient(105deg,rgba(85,146,91,.22),rgba(52,72,57,.78));border-color:#68966a}
+:root[data-theme="dark"] .market-item.unaffordable{background:rgba(27,39,33,.55);border-color:#536056}
+:root[data-theme="dark"] .purchase-state{color:#d0b27b}
+:root[data-theme="dark"] .market-item.affordable .purchase-state{color:#9bd39b}
+:root[data-theme="dark"] .market-buy:disabled{background:#3b443d!important;border-color:#566158!important;color:#aab2a5!important}
+
+
+
+/* V12 — Layout estabilizado: inventário ocupa uma linha própria; ações ficam abaixo. */
+#dock{
+ display:grid!important;
+ grid-template-columns:repeat(3,minmax(0,1fr));
+ grid-template-rows:68px auto;
+ align-items:stretch;
+ gap:7px;
+ padding:7px 9px max(8px,env(safe-area-inset-bottom));
+ box-sizing:border-box;
+}
+#slots{
+ grid-column:1/-1;
+ grid-row:1;
+ display:grid!important;
+ grid-template-columns:repeat(8,minmax(0,1fr));
+ align-items:stretch;
+ justify-content:stretch;
+ gap:7px;
+ width:100%!important;
+ overflow-x:auto;
+ overflow-y:hidden;
+ height:68px!important;
+ min-height:68px!important;
+ max-height:68px!important;
+ min-width:0;
+ margin:0;
+ padding:0;
+ box-sizing:border-box;
+ flex:none!important;
+}
+#slots .slot{
+ display:flex!important;
+ flex-direction:column;
+ align-items:center;
+ justify-content:center;
+ gap:1px;
+ width:100%!important;
+ height:68px!important;
+ min-width:0!important;
+ min-height:68px!important;
+ max-width:none!important;
+ max-height:68px!important;
+ margin:0;
+ padding:4px 2px!important;
+ box-sizing:border-box;
+ overflow:hidden;
+}
+#slots .slot .slot-icon{
+ display:block;
+ width:auto;
+ height:20px;
+ margin:0 0 1px;
+ font-size:18px;
+ line-height:20px;
+}
+#slots .slot>span:not(.slot-icon){
+ display:block;
+ max-width:100%;
+ overflow:hidden;
+ text-overflow:ellipsis;
+ white-space:nowrap;
+ font-size:clamp(8px,2.2vw,11px);
+ line-height:13px;
+}
+#slots .slot i{
+ display:block;
+ font-size:13px;
+ line-height:15px;
+}
+#slots .inventory-empty{
+ grid-column:1/-1;
+ display:flex!important;
+ align-items:center;
+ justify-content:center;
+ width:100%!important;
+ height:68px!important;
+ min-height:68px!important;
+ max-height:68px!important;
+ min-width:0;
+ margin:0;
+ padding:6px 12px;
+ box-sizing:border-box;
+ overflow:hidden;
+ text-align:center;
+ line-height:1.25;
+}
+#dock>.btn{
+ grid-row:2;
+ width:100%;
+ min-width:0;
+ min-height:40px;
+ margin:0;
+ box-sizing:border-box;
+ white-space:nowrap;
+}
+#hv{grid-column:1}
+#sl{grid-column:2}
+#sp{grid-column:3}
+@media(max-width:560px){
+ #dock{
+  grid-template-rows:64px auto;
+  gap:6px;
+  padding:6px 8px max(8px,env(safe-area-inset-bottom));
+ }
+ #slots,#slots .slot,#slots .inventory-empty{
+  height:64px!important;
+  min-height:64px!important;
+  max-height:64px!important;
+ }
+ #slots{gap:5px}
+ #slots .slot{padding:3px 1px!important}
+ #slots .slot .slot-icon{height:19px;font-size:17px;line-height:19px}
+ #slots .slot>span:not(.slot-icon){font-size:clamp(7px,2.3vw,10px)}
+ #slots .slot i{font-size:12px;line-height:14px}
+ #slots .inventory-empty{padding:5px 8px;font-size:10px}
+ #dock>.btn{min-height:38px;padding:6px 3px;font-size:clamp(9px,2.7vw,11px)}
+}
+@media(max-height:520px) and (orientation:landscape){
+ #dock{
+  grid-template-rows:58px auto;
+  gap:5px;
+  padding-top:5px;
+  padding-bottom:max(6px,env(safe-area-inset-bottom));
+ }
+ #slots,#slots .slot,#slots .inventory-empty{
+  height:58px!important;
+  min-height:58px!important;
+  max-height:58px!important;
+ }
+ #slots .slot .slot-icon{height:17px;font-size:16px;line-height:17px}
+ #slots .slot>span:not(.slot-icon){font-size:9px;line-height:11px}
+ #slots .slot i{font-size:11px;line-height:12px}
+ #dock>.btn{min-height:34px;padding:4px 3px;font-size:10px}
+}
+
+
+/* Inventário com oito espécies: desktop em uma linha, mobile com rolagem horizontal. */
+@media(max-width:560px){
+ #slots:has(.slot){
+  grid-template-columns:repeat(8,minmax(76px,1fr));
+  overflow-x:auto;
+  overflow-y:hidden;
+  overscroll-behavior-x:contain;
+ }
+ #slots:has(.inventory-empty){
+  grid-template-columns:minmax(0,1fr);
+  overflow:hidden;
+ }
+ #slots .inventory-empty{grid-column:1}
+}
+
+</style>
+<meta name="application-name" content="Cultive um Jardim V15">
+</head>
+<body>
+<div id="stage">
+  <canvas id="cv"></canvas>
+  <div id="hud" aria-live="polite"><div id="mon" title="Moedas disponíveis">● 25</div><div id="wea">☀️ Céu limpo</div><div id="bas">🧺 Cesta 0</div></div>
+  <div id="toast"></div>
+  <div id="shop" hidden><div class="card"><h2 class="market-header"><span>🌿 Mercado & expansão</span><button id="cl" class="market-close" type="button" aria-label="Fechar loja" title="Fechar loja">×</button></h2><div id="rows"></div><p id="rt"></p><p>Invista em sementes, acompanhe seu saldo e amplie sua propriedade para cultivar ainda mais.</p></div></div>
+</div>
+<div id="dock"><div id="slots" aria-label="Selecionar sementes"></div><button id="hv" class="btn" title="Colher todas as plantas maduras">🌾 Colher tudo</button><button id="sl" class="btn" title="Vender os itens da cesta">🪙 Vender tudo</button><button id="sp" class="btn pri">🛒 Loja</button></div>
+
+<!-- Dependência de renderização. Para operação 100% offline, disponibilize three.min.js localmente em ./vendor/three.min.js. -->
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+<script>
+const $=s=>document.querySelector(s);
+if(typeof THREE==='undefined'){document.body.innerHTML='<main style="padding:2rem;font:16px system-ui;color:#263b32"><h1>Não foi possível iniciar o jardim</h1><p>A biblioteca Three.js não foi carregada. Verifique a conexão ou disponibilize <code>vendor/three.min.js</code> localmente.</p></main>';throw new Error('Three.js indisponível');}
+const CROPS=[
+ {n:'Cenoura',cost:10,t:10,v:20,avgKg:.18,col:0xf28c28,k:'cone',cnt:3,sz:1,max:8},
+ {n:'Morango',cost:60,t:20,v:90,avgKg:.12,col:0xe5383b,k:'sph',cnt:4,sz:.18,max:5},
+ {n:'Mirtilo',cost:300,t:35,v:480,avgKg:.10,col:0x3d5afe,k:'sph',cnt:6,sz:.14,max:3},
+ {n:'Tomate',cost:900,t:50,v:1500,avgKg:.32,col:0xff3b30,k:'sph',cnt:3,sz:.27,max:2},
+ {n:'Abóbora',cost:3500,t:80,v:6500,avgKg:3.2,col:0xff7a00,k:'pump',cnt:1,sz:.55,max:1,initialStock:1},
+ {n:'Alface',cost:180,t:30,v:280,avgKg:.35,col:0x70a83b,k:'lettuce',cnt:1,sz:.38,max:4,initialStock:3},
+ {n:'Girassol',cost:650,t:65,v:950,avgKg:.18,col:0xffc928,k:'sunflower',cnt:1,sz:.28,max:2,initialStock:1},
+ {n:'Melancia',cost:1800,t:100,v:4200,avgKg:4.5,col:0x26934a,k:'watermelon',cnt:1,sz:.62,max:1,initialStock:1}
+];
+const MUT={Molhado:{x:2,em:0x2e7dff},Dourado:{x:5,em:0xffc400}};
+const WEA=[{n:'Céu limpo',sp:1},{n:'Chuva',sp:1.5,mut:'Molhado',rate:.07,tint:0x7f8fa3},{n:'Tempo dourado',sp:1.2,mut:'Dourado',rate:.03,tint:0xffd86b}];
+const fmt=n=>Math.floor(n).toLocaleString('pt-BR');
+const rand=n=>Math.floor(Math.random()*(n+1));
+const randBetween=(min,max)=>min+Math.random()*(max-min);
+// A cenoura define a escala de biomassa: 180 g de referência -> 500 g máximos.
+const MAX_WEIGHT_RATIO=500/180;
+const MAX_SIZE_FACTOR=Math.cbrt(MAX_WEIGHT_RATIO/1.08);
+const weightFor=(ci,size)=>Math.min(
+ CROPS[ci].avgKg*MAX_WEIGHT_RATIO,
+ CROPS[ci].avgKg*Math.pow(size,3)*randBetween(.92,1.08)
+);
+const pricePerKg=ci=>CROPS[ci].v/CROPS[ci].avgKg;
+const val=b=>{
+ const C=CROPS[b.c],kg=Number.isFinite(b.weightKg)?b.weightKg:C.avgKg;
+ return Math.max(0,Math.round(kg*pricePerKg(b.c)*(b.m?MUT[b.m].x:1)));
+};
+const weightLabel=kg=>kg<1?Math.round(kg*1000)+' g':kg.toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2})+' kg';
+
+/* =====================================================================
+   V15.5 — MOTOR BOTÂNICO PROCEDURAL
+   Camadas: Configuração → Estado/Persistência → Mundo 3D → Simulação
+            → Serviços de interface → Entrada → Ciclo de vida.
+   O formato garden3d continua compatível com os saves anteriores.
+===================================================================== */
+const DEFAULT_STATE=()=>({
+ money:25,seeds:[2,0,0,0,0,0,0,0],stock:[5,2,1,0,0,3,1,1],
+ restock:60,basket:[],unlocked:9,plots:Array(25).fill(null),sel:0,ts:Date.now(),schema:2
+});
+const GameConfig=Object.freeze({SAVE_KEY:'garden3d',SAVE_INTERVAL_MS:5000,OFFLINE_CAP_SECONDS:86400,
+ PLOT_COUNT:25,GRID_SIZE:5,RESTOCK_SECONDS:60,MAX_MONEY: Number.MAX_SAFE_INTEGER});
+
+// Ordem de desbloqueio dos terrenos: centro primeiro, expansão em anéis.
+// Mantém a mesma progressão espacial das versões anteriores.
+const rank=Array.from({length:GameConfig.PLOT_COUNT},(_,i)=>i);
+const distanceFromCenter=i=>Math.max(
+ Math.abs(i%GameConfig.GRID_SIZE-2),
+ Math.abs(Math.floor(i/GameConfig.GRID_SIZE)-2)
+)*10+Math.abs(i%GameConfig.GRID_SIZE-2)+Math.abs(Math.floor(i/GameConfig.GRID_SIZE)-2);
+rank.sort((a,b)=>distanceFromCenter(a)-distanceFromCenter(b));
+const rk=Array(GameConfig.PLOT_COUNT);
+rank.forEach((plotIndex,order)=>{rk[plotIndex]=order;});
+
+const StateStore={
+ normalize(raw){
+  const base=DEFAULT_STATE(),r=raw&&typeof raw==='object'?raw:{};
+  const num=(v,fallback,min=0,max=Number.MAX_SAFE_INTEGER)=>{const n=Number(v);return Number.isFinite(n)?Math.min(max,Math.max(min,n)):fallback};
+  const seeds=Array.isArray(r.seeds)?r.seeds:base.seeds;
+  const stock=Array.isArray(r.stock)?r.stock:base.stock;
+  const plots=Array.isArray(r.plots)?r.plots:base.plots;
+  const basket=Array.isArray(r.basket)?r.basket:[];
+  return {
+   money:num(r.money,base.money,0,GameConfig.MAX_MONEY),
+   seeds:CROPS.map((_,i)=>Math.floor(num(seeds[i],0,0,999999))),
+   stock:CROPS.map((c,i)=>Math.floor(num(stock[i],c.initialStock||0,0,999999))),
+   restock:num(r.restock,GameConfig.RESTOCK_SECONDS,0,GameConfig.RESTOCK_SECONDS),
+   basket:basket.filter(b=>b&&Number.isInteger(b.c)&&CROPS[b.c]).map(b=>({c:b.c,m:MUT[b.m]?b.m:null,size:num(b.size,1,.1,MAX_SIZE_FACTOR),weightKg:num(b.weightKg,CROPS[b.c].avgKg,.001,CROPS[b.c].avgKg*MAX_WEIGHT_RATIO)})),
+   unlocked:Math.floor(num(r.unlocked,9,9,GameConfig.PLOT_COUNT)),
+   plots:Array.from({length:GameConfig.PLOT_COUNT},(_,i)=>{
+    const p=plots[i];if(!p||!Number.isInteger(p.c)||!CROPS[p.c])return null;
+    const size=num(p.size,1,.78,MAX_SIZE_FACTOR);
+    return {c:p.c,p:num(p.p,0,0,CROPS[p.c].t),m:MUT[p.m]?p.m:null,size,
+     weightKg:num(p.weightKg,weightFor(p.c,size),.001,CROPS[p.c].avgKg*MAX_WEIGHT_RATIO)};
+   }),
+   sel:Math.floor(num(r.sel,0,0,CROPS.length-1)),
+   ts:num(r.ts,Date.now(),0,Number.MAX_SAFE_INTEGER),schema:2
+  };
+ },
+ load(){
+  try{
+   const raw=localStorage.getItem(GameConfig.SAVE_KEY);
+   if(!raw)return DEFAULT_STATE();
+   const parsed=JSON.parse(raw);
+   const state=this.normalize(parsed);
+   const elapsed=Math.max(0,(Date.now()-state.ts)/1000);
+   Simulation.applyOfflineProgress(elapsed,state);
+   return state;
+  }catch(error){console.warn('Falha ao carregar o jardim salvo:',error);return DEFAULT_STATE()}
+ },
+ save(state){
+  try{state.ts=Date.now();localStorage.setItem(GameConfig.SAVE_KEY,JSON.stringify(state));return true}
+  catch(error){console.warn('Falha ao salvar o jardim:',error);return false}
+ }
+};
+let S=DEFAULT_STATE();
+function restock(){S.stock=CROPS.map((c,i)=>i?rand(c.max):2+rand(c.max-2));S.restock=GameConfig.RESTOCK_SECONDS}
+const OFFLINE_GROWTH_CAP=GameConfig.OFFLINE_CAP_SECONDS;
+const Simulation={
+ applyOfflineProgress(seconds,state=S){
+  const elapsed=Math.max(0,Math.min(Number(seconds)||0,OFFLINE_GROWTH_CAP));
+  if(elapsed<1)return 0;
+  let grown=0;
+  state.plots.forEach(p=>{if(!p)return;const before=p.p;p.p=Math.min(CROPS[p.c].t,p.p+elapsed);if(p.p>before)grown++});
+  const rawUntil=Number(state.restock);
+  const until=Math.max(0,Math.min(GameConfig.RESTOCK_SECONDS,Number.isFinite(rawUntil)?rawUntil:GameConfig.RESTOCK_SECONDS));
+  if(elapsed>=until){
+   const after=elapsed-until;
+   state.stock=CROPS.map((c,i)=>i?rand(c.max):2+rand(c.max-2));
+   const remainder=after%GameConfig.RESTOCK_SECONDS;
+   state.restock=remainder===0?GameConfig.RESTOCK_SECONDS:GameConfig.RESTOCK_SECONDS-remainder;
+  }else state.restock=until-elapsed;
+  return grown;
+ },
+ step(dt){
+  const W=WEA[wi];
+  weather(dt);
+  S.restock-=dt;
+  if(S.restock<=0){restock();toast('A loja repôs as sementes!');ui(1)}
+  for(let i=0;i<GameConfig.PLOT_COUNT;i++){
+   const p=S.plots[i];if(!p)continue;
+   const C=CROPS[p.c];p.p=Math.min(C.t,p.p+dt*W.sp);
+   if(W.mut&&!p.m&&Math.random()<W.rate*dt){p.m=W.mut;refresh(i);StateStore.save(S)}
+   const g=plotM[i].userData.g,progress=Math.min(1,p.p/C.t);
+   if(g&&g.userData.parts){
+    updatePlantMorphology(g,p.c,progress,clock.elapsed,i,p.size||1);
+    updateEcologicalMorphology(g,p.c,ecologyAtPlot(i),clock.elapsed,i);
+   }
+   const timer=plotM[i].userData.timer;
+   if(timer){const remaining=Math.max(0,(C.t-p.p)/Math.max(.01,W.sp));timer.visible=progress<1;if(progress<1)updateGrowthTimer(timer,remaining)}
+  }
+ }
+};
+S=StateStore.load();
+function save(){if(!StateStore.save(S))toast('Não foi possível salvar: armazenamento indisponível.')}
+let saveHandle=setInterval(()=>{if(!document.hidden)save()},GameConfig.SAVE_INTERVAL_MS);
+addEventListener('visibilitychange',()=>{
+ if(document.hidden){save();return}
+ const elapsed=Math.max(0,(Date.now()-(Number(S.ts)||Date.now()))/1000);
+ const grown=Simulation.applyOfflineProgress(elapsed,S);
+ for(let i=0;i<GameConfig.PLOT_COUNT;i++)refresh(i);
+ ui(1);clock.last=performance.now();clock.accumulator=0;save();
+ if(grown)toast('Seu jardim continuou crescendo enquanto você esteve fora!');
+});
+addEventListener('pagehide',save);
+
+/* ---------- Módulo WorldRenderer: cena, câmera, iluminação e renderizador ---------- */
+const stage=$('#stage'),cv=$('#cv');
+const isMobile=matchMedia('(max-width: 700px)').matches;
+const R=new THREE.WebGLRenderer({canvas:cv,antialias:!isMobile,powerPreference:'high-performance'});
+R.setPixelRatio(Math.min(devicePixelRatio||1,isMobile?1.25:1.5));
+R.outputEncoding=THREE.sRGBEncoding;
+const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xc7d9d0,25,60);
+const cam=new THREE.PerspectiveCamera(45,1,.1,100);
+const hemi=new THREE.HemisphereLight(0xfff7e8,0x65765d,1);scene.add(hemi);
+const sun=new THREE.DirectionalLight(0xfff1d6,.68);sun.position.set(-6,12,5);scene.add(sun);
+const L=c=>new THREE.MeshLambertMaterial({color:c});
+const mDirt=L(0x76513b),mLock=L(0x46594b),mLeaf=L(0x527d4b),mGnd=L(0x78966f),mWood=L(0xa9784d);
+const cs=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const sky=new THREE.Color(),cur=new THREE.Color(),tint=new THREE.Color(0x7f8fa3);
+function theme(){sky.set(cs('--sky'));mGnd.color.set(cs('--ground'));hemi.intensity=parseFloat(cs('--lum'))||1;sun.intensity=.6*(parseFloat(cs('--lum'))||1)}
+theme();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
+
+const gnd=new THREE.Mesh(new THREE.PlaneGeometry(80,80),mGnd);gnd.rotation.x=-Math.PI/2;scene.add(gnd);
+const bg=new THREE.BoxGeometry(1,1,1);
+function bar(w,h,d,x,y,z){const m=new THREE.Mesh(bg,mWood);m.scale.set(w,h,d);m.position.set(x,y,z);scene.add(m)}
+for(let i=-3;i<=3;i++){const p=i*2;for(const s of[-6.4,6.4]){bar(.2,1,.2,p,.5,s);bar(.2,1,.2,s,.5,p)}}
+for(const s of[-6.4,6.4])for(const y of[.35,.75]){bar(13,.1,.1,0,y,s);bar(.1,.1,13,s,y,0)}
+
+/* ---------- Módulo PlantFactory: geometrias e morfologia por espécie ---------- */
+// Folha orgânica: lâmina lanceolada com borda afilada e nervura central elevada.
+function createLeafGeometry(){
+ const positions=[],indices=[];const rows=18,cols=12;
+ for(let i=0;i<=rows;i++){
+  const u=i/rows, x=u*2-1, width=Math.pow(Math.sin(Math.PI*u),.72)*(1-.045*Math.cos(u*Math.PI*10));
+  for(let j=0;j<=cols;j++){
+   const v=j/cols*2-1, z=v*width;
+   const ridge=(1-Math.abs(v))*.075*width;
+   const camber=(1-v*v)*.018*width;
+   positions.push(x,ridge+camber,z*.72);
+  }
+ }
+ for(let i=0;i<rows;i++)for(let j=0;j<cols;j++){
+  const a=i*(cols+1)+j,b=a+cols+1;
+  indices.push(a,a+1,b,b,a+1,b+1);
+ }
+ const geo=new THREE.BufferGeometry();
+ geo.setAttribute('position',new THREE.Float32BufferAttribute(positions,3));
+ geo.setIndex(indices);geo.computeVertexNormals();return geo;
+}
+const leafG=createLeafGeometry();
+// Nervuras centrais e secundárias em geometria partilhada: detalhe botânico sem criar
+// dezenas de geometrias exclusivas por folha.
+function createLeafVeins(){
+ const pts=[];
+ for(let k=0;k<13;k++){
+  const u=.08+k*.07,x=u*2-1,w=Math.pow(Math.sin(Math.PI*u),.72)*(1-.045*Math.cos(u*Math.PI*10));
+  if(k<12){
+   const un=.08+(k+1)*.07,xn=un*2-1,wn=Math.pow(Math.sin(Math.PI*un),.72)*(1-.045*Math.cos(un*Math.PI*10));
+   pts.push(x,.078*w,0,xn,.078*wn,0);
+  }
+  if(k>0&&k<12){
+   const side=(k%2?1:-1),v=side*.72,tipX=Math.min(.96,Math.max(-.96,x+side*.105));
+   pts.push(x,.078*w,0,tipX,.078*w,v*w*.72);
+  }
+ }
+ const geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));return geo;
+}
+const leafVeinG=createLeafVeins();
+const sphG=new THREE.SphereGeometry(1,16,12);
+const veinMat=new THREE.LineBasicMaterial({color:0xb4c987,transparent:true,opacity:.72});
+const stemMat=L(0x426d43),leafMat=new THREE.MeshLambertMaterial({color:0x568c50,side:THREE.DoubleSide}),leafLight=new THREE.MeshLambertMaterial({color:0x82a95d,side:THREE.DoubleSide}),leafDark=new THREE.MeshLambertMaterial({color:0x345e3d,side:THREE.DoubleSide});
+const flowerWhite=L(0xfff7e8),flowerYellow=L(0xffd34e),fruitGreen=L(0x65a943);
+// Geometrias/materiais compartilhados nunca são descartados ao remover uma planta.
+const ResourceManager={
+ sharedGeometries:new Set(),sharedMaterials:new Set(),
+ registerShared(){
+  [leafG,leafVeinG,sphG].forEach(x=>this.sharedGeometries.add(x));
+  [stemMat,leafMat,leafLight,leafDark,flowerWhite,flowerYellow,fruitGreen,veinMat].forEach(x=>this.sharedMaterials.add(x));
+ },
+ disposeTree(root){
+  if(!root)return;
+  root.traverse(object=>{
+   if(object.geometry&&!this.sharedGeometries.has(object.geometry))object.geometry.dispose();
+   const materials=Array.isArray(object.material)?object.material:(object.material?[object.material]:[]);
+   for(const material of materials){
+    if(this.sharedMaterials.has(material))continue;
+    if(material.map)material.map.dispose();
+    material.dispose();
+   }
+  });
+ }
+};
+ResourceManager.registerShared();
+function leaf(parent,x,y,z,sx,sy,sz,rot=0,mat=leafMat,tilt=0){
+ const o=new THREE.Mesh(leafG,mat);o.position.set(x,y,z);o.scale.set(sx,sy,sz);o.rotation.set(tilt,0,rot);
+ const veins=new THREE.LineSegments(leafVeinG,veinMat);o.add(veins);parent.add(o);return o;
+}
+function stem(parent,x,y,z,h,r=.025,lean=0,mat=stemMat){
+ const o=new THREE.Mesh(new THREE.CylinderGeometry(r*.72,r,h,8),mat);
+ o.position.set(x,y,z);o.rotation.z=lean;parent.add(o);return o;
+}
+function blossom(parent,x,y,z,color=flowerWhite,size=.10){
+ const group=new THREE.Group();group.position.set(x,y,z);
+ const petalMat=color;
+ for(let k=0;k<5;k++){
+  const a=k*Math.PI*2/5;
+  const p=new THREE.Mesh(sphG,petalMat);
+  p.scale.set(size*.58,size*.16,size*.22);
+  p.position.set(Math.cos(a)*size*.42,0,Math.sin(a)*size*.42);
+  p.rotation.y=-a;group.add(p);
+ }
+ const center=new THREE.Mesh(sphG,flowerYellow);center.scale.set(size*.22,size*.18,size*.22);group.add(center);
+ parent.add(group);return group;
+}
+function fruitMesh(parent,geometry,material,x,y,z,sx,sy,sz){
+ const o=new THREE.Mesh(geometry,material);o.position.set(x,y,z);o.scale.set(sx,sy,sz);
+ o.userData.baseScale=o.scale.clone();parent.add(o);return o;
+}
+function calyx(parent,x,y,z,scale=.07){
+ for(let k=0;k<5;k++){
+  const a=k*Math.PI*2/5;
+  const l=new THREE.Mesh(new THREE.ConeGeometry(scale*.22,scale,5),leafDark);
+  l.position.set(x+Math.cos(a)*scale*.22,y+scale*.25,z+Math.sin(a)*scale*.22);
+  l.rotation.z=Math.PI*.72;l.rotation.y=-a;parent.add(l);
+ }
+}
+/* =====================================================================
+   BOTANICAL ENGINE 2.0 — geometria procedural determinística
+   Matemática: ângulo áureo (filotaxia), curvas Catmull-Rom, superfícies
+   foliares paramétricas compartilhadas, envelopes de crescimento smoothstep.
+   Não usa sprites/imagens: cada órgão é uma malha Three.js real.
+===================================================================== */
+const BOTANY={
+ GOLDEN_ANGLE:Math.PI*(3-Math.sqrt(5)),
+ clamp:(x,a=0,b=1)=>Math.max(a,Math.min(b,x)),
+ smooth:x=>{x=Math.max(0,Math.min(1,x));return x*x*(3-2*x)},
+ hash:(seed,n)=>{const x=Math.sin((seed+1)*127.1+(n+1)*311.7)*43758.5453123;return x-Math.floor(x)},
+};
+const botMat={
+ stem:L(0x557b45),stemDark:L(0x76553b),leaf:L(0x4f8748),leafLight:L(0x78a957),
+ leafDeep:L(0x386b3e),vein:L(0xb5cb82),white:L(0xfff8e9),yellow:L(0xf4cf48),
+ center:L(0x704824),red:L(0xd9363d),tomato:L(0xe8483d),blue:L(0x536ac3),
+ orange:L(0xef861e),green:L(0x278449),pale:L(0xa8c979)
+};
+// Estes materiais são compartilhados entre indivíduos; não devem ser liberados ao colher uma planta.
+Object.values(botMat).forEach(material=>ResourceManager.sharedMaterials.add(material));
+function botStem(parent,points,radius,material=botMat.stem,segments=12){
+ const pts=points.map(p=>new THREE.Vector3(p[0],p[1],p[2]));
+ const curve=new THREE.CatmullRomCurve3(pts);
+ const mesh=new THREE.Mesh(new THREE.TubeGeometry(curve,segments,radius,6,false),material);
+ parent.add(mesh);return mesh;
+}
+function botLeaf(parent,base,tip,width,seed,mat=botMat.leaf,birth=.08,style=0){
+ const d=new THREE.Vector3(tip[0]-base[0],tip[1]-base[1],tip[2]-base[2]);
+ const length=d.length();
+ const leaf=new THREE.Mesh(leafG,mat);
+ leaf.position.set(...base);
+ leaf.scale.set(length*.5,width,Math.max(.025,width*.58));
+ leaf.rotation.set((BOTANY.hash(seed,1)-.5)*.24,Math.atan2(d.z,d.x),Math.atan2(d.y,Math.hypot(d.x,d.z)));
+ leaf.userData.birth=birth;leaf.userData.organicLeaf=true;
+ const veins=new THREE.LineSegments(leafVeinG,veinMat);veins.scale.set(1,1,1);leaf.add(veins);
+ // leve assimetria morfológica, mas estável para a mesma semente/canteiro
+ const variation=.88+BOTANY.hash(seed,2)*.24;
+ leaf.scale.x*=variation;leaf.scale.z*=.9+BOTANY.hash(seed,3)*.2;
+ parent.add(leaf);return leaf;
+}
+function botFlower(parent,x,y,z,seed,size=.10,petalColor=botMat.white,petalCount=5,face='up',birth=.48){
+ const flower=new THREE.Group();flower.position.set(x,y,z);flower.userData.birth=birth;
+ const disk=new THREE.Mesh(new THREE.SphereGeometry(size*.25,10,8),botMat.yellow);
+ disk.scale.set(1,.55,1);disk.position.y=.018;flower.add(disk);
+ for(let k=0;k<petalCount;k++){
+  const a=k*Math.PI*2/petalCount+(BOTANY.hash(seed,k)-.5)*.12;
+  const petal=new THREE.Mesh(sphG,petalColor);
+  petal.scale.set(size*.52,size*.15,size*.23);
+  petal.position.set(Math.cos(a)*size*.42,.012,Math.sin(a)*size*.42);
+  petal.rotation.y=-a;flower.add(petal);
+ }
+ if(face==='front')flower.rotation.x=-Math.PI/2;
+ parent.add(flower);return flower;
+}
+function botFruit(parent,x,y,z,r,mat,seed,shape='round',birth=.66){
+ const mesh=new THREE.Mesh(sphG,mat);mesh.position.set(x,y,z);
+ if(shape==='berry')mesh.scale.set(r*.86,r*.86,r*.86);
+ else if(shape==='tomato')mesh.scale.set(r,r*.88,r);
+ else if(shape==='strawberry')mesh.scale.set(r*.78,r*1.12,r*.78);
+ else if(shape==='oblong')mesh.scale.set(r*1.35,r*.82,r*.92);
+ else mesh.scale.set(r,r,r);
+ mesh.userData.birth=birth;mesh.userData.fruit=true;mesh.userData.baseScale=mesh.scale.clone();
+ mesh.rotation.y=BOTANY.hash(seed,4)*Math.PI*2;parent.add(mesh);return mesh;
+}
+function botLeafWhorl(foliage,ci,seed,count,centerY,radius,height,spread,width,birthBase=.05){
+ for(let k=0;k<count;k++){
+  const a=k*BOTANY.GOLDEN_ANGLE+BOTANY.hash(seed,k)*.16;
+  const y=centerY+(k/(Math.max(1,count-1))-.5)*height;
+  const r=radius*(.55+BOTANY.hash(seed,k+20)*.9);
+  const base=[Math.cos(a)*r,y,Math.sin(a)*r];
+  const reach=spread*(.82+BOTANY.hash(seed,k+40)*.34);
+  const tip=[base[0]+Math.cos(a)*reach,y+height*.18+(BOTANY.hash(seed,k+60)-.5)*.12,base[2]+Math.sin(a)*reach];
+  const birth=birthBase+(k/Math.max(1,count))*.44;
+  botLeaf(foliage,base,tip,width*(.84+BOTANY.hash(seed,k+80)*.32),seed*31+k,
+    k%3===0?botMat.leafLight:botMat.leaf,birth,ci);
+ }
+}
+
+/* ---------------------------------------------------------------------
+   BOTANICAL GROWTH ENGINE 3.0 — L-system + FSPM simplificado
+   O esqueleto é derivado de gramáticas por espécie e interpretado como
+   uma tartaruga 3D. FSPM modula vigor, expansão e fototropismo usando
+   fatores ambientais explícitos (luz, água e nutrientes normalizados).
+   Não é inferência neural nem simulação CFD/FEA de tecido vegetal.
+--------------------------------------------------------------------- */
+const PlantEnvironmentModel={
+ environment(seed,weatherIndex){
+  const h=n=>BOTANY.hash(seed,n);
+  const light=weatherIndex===2?.48:weatherIndex===1?.72:.92;
+  const water=BOTANY.clamp(.48+h(901)*.42+(weatherIndex===1?.28:weatherIndex===2?-.10:0));
+  const nutrients=.42+h(902)*.48;
+  const lightResponse=BOTANY.clamp(light);
+  const waterResponse=BOTANY.clamp(1-Math.pow((water-.68)/.68,2));
+  const nutrientResponse=BOTANY.clamp(nutrients);
+  const vigor=Math.pow(Math.max(.01,lightResponse*waterResponse*nutrientResponse),1/3);
+  return {light,water,nutrients,lightResponse,waterResponse,nutrientResponse,vigor};
+ }
+};
+
+function makePlant(ci,mut,seed=0){
+ // Botanical Model System 4.0 — oito arquiteturas independentes.
+ // Todas as partes são malhas 3D; nenhuma planta é um sprite ou billboard.
+ const g=new THREE.Group(),foliage=new THREE.Group(),flowers=new THREE.Group(),
+       fruits=new THREE.Group(),roots=new THREE.Group(),vines=new THREE.Group(),
+       skeleton=new THREE.Group();
+ const C=CROPS[ci],fruitMat=L(C.col);
+ if(mut){fruitMat.emissive.set(MUT[mut].em);fruitMat.emissiveIntensity=.24}
+ const rnd=n=>BOTANY.hash(seed+ci*101,n);
+ const env=PlantEnvironmentModel.environment(seed+ci*101,typeof wi==='number'?wi:0);
+ const part=(obj,birth=.08)=>{obj.userData.birth=birth;return obj};
+ const branch=(parent,pts,r,mat=botMat.stem,birth=.06)=>{
+  const o=botStem(parent,pts,r,mat,Math.max(8,pts.length*5));o.userData.birth=birth;return o;
+ };
+ const leafAt=(base,tip,width,n,birth=.08,mat)=>{
+  return botLeaf(foliage,base,tip,width,seed+ci*1009+n,mat||(n%3?botMat.leaf:botMat.leafLight),birth,ci);
+ };
+ const blossomAt=(x,y,z,n,size=.075,birth=.52,color=botMat.white)=>{
+  return botFlower(flowers,x,y,z,seed+ci*701+n,size,color,5,'up',birth);
+ };
+ const fruitAt=(x,y,z,r,n,shape='round',birth=.72,mat=fruitMat)=>{
+  return botFruit(fruits,x,y,z,r,mut?fruitMat:mat,seed+ci*313+n,shape,birth);
+ };
+ // Cotilédones robustos e baixos: leitura imediata do estágio inicial.
+ branch(foliage,[[0,.025,0],[0,.13,0],[.012,.22,0]],.018,botMat.stem,.01);
+ leafAt([0,.13,0],[.19,.22,.025],.105,900,.015,botMat.leafLight);
+ leafAt([0,.13,0],[-.19,.22,-.025],.105,901,.02,botMat.leaf);
+
+ if(ci===0){ // CENOURA — raiz pivotante + coroa de folhas finamente divididas
+  const root=new THREE.Mesh(new THREE.ConeGeometry(.205,.78,18,5),botMat.orange);
+  root.position.set(0,-.19,0);root.rotation.x=Math.PI;part(root,.10);roots.add(root);
+  for(let k=0;k<13;k++){
+   const a=k*BOTANY.GOLDEN_ANGLE,rad=.055+.025*rnd(k),h=.55+.22*rnd(k+30);
+   const dx=Math.cos(a),dz=Math.sin(a);
+   const tip=[dx*(.18+.09*rnd(k+60)),h,dz*(.18+.09*rnd(k+60))];
+   branch(foliage,[[0,.17,0],[dx*.035,.35,dz*.035],[tip[0]*.72,h*.78,tip[2]*.72],tip],rad,botMat.stem,.04+k*.012);
+   for(let j=0;j<5;j++){
+    const t=.25+j*.14,base=[tip[0]*t,.25+j*.105,tip[2]*t],aa=a+(j%2?1:-1)*(.65+.08*j);
+    leafAt(base,[base[0]+Math.cos(aa)*(.14-.012*j),base[1]+.13,base[2]+Math.sin(aa)*(.14-.012*j)],.036, k*9+j,.08+j*.045,botMat.leaf);
+   }
+  }
+  for(let k=0;k<5;k++){const a=k*2*Math.PI/5;blossomAt(Math.cos(a)*.10,.78,Math.sin(a)*.10,k,.035,.91)}
+ }else if(ci===1){ // MORANGO — coroa basal, folhas trifoliadas, estolhos e bagas
+  for(let k=0;k<8;k++){
+   const a=k*BOTANY.GOLDEN_ANGLE,dx=Math.cos(a),dz=Math.sin(a),r=.10+.025*rnd(k);
+   const base=[dx*r,.18,dz*r],reach=.34+.06*rnd(k+20);
+   branch(foliage,[[0,.10,0],[dx*.07,.18,dz*.07],[dx*r,.22,dz*r]],.012,botMat.stem,.04+k*.025);
+   for(let q=-1;q<=1;q++){
+    const aa=a+q*.42,dist=reach*(q===0?1:.78);
+    leafAt(base,[base[0]+Math.cos(aa)*dist,.30+.035*rnd(k+q+50),base[2]+Math.sin(aa)*dist],
+      q===0?.145:.115,k*3+q,.045+k*.018,q===0?botMat.leafLight:botMat.leaf);
+   }
+   if(k%2===0){
+    branch(vines,[base,[dx*.28,.075,dz*.28],[dx*.48,.045,dz*.48]],.009,botMat.stemDark,.18);
+    const child=[dx*.48,.05,dz*.48];
+    leafAt(child,[child[0]+dx*.12,.12,child[2]+dz*.12],.085,700+k,.36);
+   }
+   blossomAt(dx*.22,.39,dz*.22,k,.065,.48);
+   fruitAt(dx*.27,.15,dz*.27,.105,k,'strawberry',.70,botMat.red);
+   // Cálice verde no topo de cada fruto
+   for(let q=0;q<5;q++){const aa=q*2*Math.PI/5;const c=new THREE.Mesh(new THREE.ConeGeometry(.018,.07,5),botMat.leaf);c.position.set(dx*.27+Math.cos(aa)*.025,.245,dz*.27+Math.sin(aa)*.025);c.rotation.z=Math.PI*.72;part(c,.70);fruits.add(c)}
+  }
+ }else if(ci===2){ // MIRTILO — arbusto lenhoso, copa arredondada e cachos periféricos
+  for(let k=0;k<9;k++){
+   const a=k*2*Math.PI/9,dx=Math.cos(a),dz=Math.sin(a),h=.88+.18*rnd(k);
+   branch(foliage,[[0,.08,0],[dx*.06,.30,dz*.06],[dx*.17,.58,dz*.17],[dx*.31,h*.86,dz*.31],[dx*.34,h,dz*.34]],.022,botMat.stemDark,.05+k*.025);
+   for(let j=0;j<5;j++){
+    const t=.23+j*.13,side=j%2?1:-1,base=[dx*(.05+t*.26),.25+j*.135,dz*(.05+t*.26)];
+    leafAt(base,[base[0]+dx*.12+Math.cos(a+side*.9)*.19,base[1]+.035,base[2]+dz*.12+Math.sin(a+side*.9)*.19],
+      .095,k*7+j,.08+j*.065,j%2?botMat.leaf:botMat.leafLight);
+   }
+   // Cachos pendentes distribuídos em torno da periferia da copa
+   for(let q=0;q<5;q++){
+    const aa=a+(q-2)*.22,rr=.28+.035*rnd(k*10+q);
+    fruitAt(dx*rr+Math.cos(aa)*.055,.58+q*.045,dz*rr+Math.sin(aa)*.055,.060,k*8+q,'berry',.68,botMat.blue);
+   }
+   if(k%2===0)blossomAt(dx*.28,.92,dz*.28,k,.045,.46,botMat.white);
+  }
+ }else if(ci===3){ // TOMATE — haste robusta, ramos alternados e cachos de tomates
+  branch(foliage,[[0,.04,0],[.025,.38,0],[-.025,.78,.012],[.02,1.12,0],[0,1.34,.015]],.038,botMat.stem,.035);
+  for(let k=0;k<7;k++){
+   const a=k*BOTANY.GOLDEN_ANGLE,dx=Math.cos(a),dz=Math.sin(a),y=.27+k*.145;
+   const end=[dx*(.38+.05*rnd(k)),y+.17,dz*(.38+.05*rnd(k))];
+   branch(foliage,[[0,y,0],[dx*.16,y+.08,dz*.16],end],.019,botMat.stem,.10+k*.055);
+   for(let j=0;j<3;j++){
+    const t=.28+j*.22,base=[end[0]*t,y+.04+j*.035,end[2]*t],aa=a+(j%2?-.8:.8);
+    leafAt(base,[base[0]+Math.cos(aa)*.24,base[1]+.07,base[2]+Math.sin(aa)*.24],.115,k*5+j,.10+k*.045+j*.035,botMat.leaf);
+   }
+   // Tomates surgem em pequenos cachos, não como esferas isoladas no caule
+   for(let q=0;q<3;q++){
+    const yy=y-.10-q*.055,off=(q-1)*.105;
+    branch(fruits,[[dx*.20,yy+.10,dz*.20],[dx*(.25+off),yy+.04,dz*(.25+off)]],.007,botMat.stemDark,.67);
+    fruitAt(dx*(.29+off),yy,dz*(.29+off),.105,k*4+q,'tomato',.72,botMat.tomato);
+   }
+   if(k%2===0)blossomAt(dx*.34,y+.18,dz*.34,k,.05,.50,botMat.yellow);
+  }
+ }else if(ci===4){ // ABÓBORA — quatro braços rasteiros, folhas palmadas e fruto lobulado
+  for(let k=0;k<5;k++){
+   const a=k*2*Math.PI/5,dx=Math.cos(a),dz=Math.sin(a);
+   branch(vines,[[0,.07,0],[dx*.25,.075,dz*.25],[dx*.58,.065,dz*.58],[dx*.88,.06,dz*.88]],.022,botMat.stemDark,.07);
+   for(let j=1;j<=4;j++){
+    const t=j*.19,base=[dx*t,.11,dz*t],tip=[base[0]+dx*.22,.26,base[2]+dz*.22];
+    leafAt(base,tip,.17,k*8+j,.10+j*.10,botMat.leafLight);
+    for(let q=-2;q<=2;q++){
+     const aa=a+q*.48,side=[base[0]+Math.cos(aa)*.035,.12,base[2]+Math.sin(aa)*.035];
+     leafAt(side,[side[0]+Math.cos(aa)*.15,.21,side[2]+Math.sin(aa)*.15],.075,k*40+j*5+q,.15+j*.09,botMat.leaf);
+    }
+   }
+   blossomAt(dx*.67,.20,dz*.67,k,.105,.49,botMat.yellow);
+  }
+  fruitAt(0,.38,0,.39,1,'round',.72,botMat.orange);
+  // Costelas superficiais seguem o volume do fruto
+  for(let k=0;k<12;k++){
+   const a=k*2*Math.PI/12,rib=new THREE.Mesh(new THREE.TorusGeometry(.285,.022,6,18),L(0xd96d16));
+   rib.rotation.x=Math.PI/2;rib.rotation.y=a;rib.position.y=.38;rib.scale.set(1,.82,1);part(rib,.72);fruits.add(rib);
+  }
+  branch(fruits,[[0,.70,0],[.015,.82,.01],[.08,.86,.03]],.028,botMat.stemDark,.72);
+ }else if(ci===5){ // ALFACE — roseta densa de folhas largas e onduladas
+  for(let layer=0;layer<6;layer++){
+   const count=8+layer*2;
+   for(let k=0;k<count;k++){
+    const a=k*2*Math.PI/count+layer*.19,r=.055+layer*.035,y=.13+layer*.035;
+    const base=[Math.cos(a)*r,y,Math.sin(a)*r],reach=.28+layer*.055;
+    const tip=[base[0]+Math.cos(a)*reach,.22+layer*.075,base[2]+Math.sin(a)*reach];
+    leafAt(base,tip,.19+layer*.008,layer*30+k,.045+layer*.055,
+      layer%2?botMat.leafLight:botMat.leaf);
+   }
+  }
+  // Coração compacto e folhas internas mais verticais
+  for(let k=0;k<7;k++){
+   const a=k*BOTANY.GOLDEN_ANGLE,base=[.035*Math.cos(a),.19,.035*Math.sin(a)];
+   leafAt(base,[.12*Math.cos(a),.57+.025*(k%3),.12*Math.sin(a)],.105,850+k,.28,botMat.pale);
+  }
+ }else if(ci===6){ // GIRASSOL — haste única alta, folhas alternadas e capítulo radial
+  branch(foliage,[[0,.04,0],[.015,.42,0],[-.02,.84,.01],[.015,1.22,0],[0,1.48,0]],.046,botMat.stem,.04);
+  for(let k=0;k<9;k++){
+   const side=k%2?1:-1,y=.22+k*.145,a=side*(.35+.08*rnd(k));
+   const base=[0,y,0],tip=[side*(.42+.09*rnd(k+20)),y+.13,Math.sin(a)*.08];
+   leafAt(base,tip,.155,k,.07+k*.045,k%2?botMat.leafLight:botMat.leaf);
+   branch(foliage,[[0,y,0],[tip[0]*.42,y+.06,tip[2]*.42],tip],.009,botMat.stem,.07+k*.045);
+  }
+  const head=new THREE.Group();head.position.set(0,1.48,0);part(head,.66);
+  // Disco frontal orientado para cima, compatível com a câmera isométrica
+  for(let k=0;k<24;k++){
+   const a=k*2*Math.PI/24;
+   const petal=new THREE.Mesh(sphG,botMat.yellow);
+   petal.scale.set(.145,.035,.052);petal.position.set(Math.cos(a)*.205,.015,Math.sin(a)*.205);
+   petal.rotation.y=-a;head.add(petal);
+  }
+  const disk=new THREE.Mesh(new THREE.CylinderGeometry(.175,.175,.075,32),botMat.center);
+  disk.position.y=.035;head.add(disk);
+  for(let k=0;k<42;k++){
+   const a=k*BOTANY.GOLDEN_ANGLE,r=.15*Math.sqrt(k/42);
+   const seedMesh=new THREE.Mesh(sphG,botMat.stemDark);seedMesh.scale.set(.012,.009,.012);
+   seedMesh.position.set(Math.cos(a)*r,.078,Math.sin(a)*r);head.add(seedMesh);
+  }
+  flowers.add(head);
+ }else if(ci===7){ // MELANCIA — ramas longas, folhas profundamente lobadas e fruto oval
+  for(let k=0;k<5;k++){
+   const a=k*2*Math.PI/5,dx=Math.cos(a),dz=Math.sin(a);
+   branch(vines,[[0,.065,0],[dx*.27,.075,dz*.27],[dx*.60,.065,dz*.60],[dx*.98,.055,dz*.98]],.021,botMat.stemDark,.07);
+   for(let j=1;j<=5;j++){
+    const t=j*.16,base=[dx*t,.12,dz*t],tip=[base[0]+dx*.20,.23,base[2]+dz*.20];
+    leafAt(base,tip,.135,k*9+j,.08+j*.085,botMat.leafLight);
+    for(let q=-2;q<=2;q++){
+     const aa=a+q*.43;
+     leafAt(base,[base[0]+Math.cos(aa)*.16,.19,base[2]+Math.sin(aa)*.16],.062,k*50+j*5+q,.12+j*.075,botMat.leaf);
+    }
+   }
+   blossomAt(dx*.78,.17,dz*.78,k,.075,.48,botMat.yellow);
+  }
+  fruitAt(0,.34,0,.39,1,'oblong',.72,botMat.green);
+  // Listras aderentes ao elipsoide, com bandas finas e espaçadas
+  for(let k=0;k<11;k++){
+   const a=k*2*Math.PI/11,strip=new THREE.Mesh(new THREE.TorusGeometry(.315,.012,5,24),botMat.pale);
+   strip.rotation.x=Math.PI/2;strip.rotation.y=a;strip.position.y=.34;strip.scale.set(1,.78,1);
+   part(strip,.72);fruits.add(strip);
+  }
+ }
+ // O esqueleto genérico anterior foi removido: cada espécie tem estrutura própria.
+ g.add(vines,roots,foliage,flowers,fruits);
+ g.userData.seed=seed;g.userData.fspm=env;g.userData.botanicalStats={branches:foliage.children.filter(o=>o.geometry&&o.geometry.type==='TubeGeometry').length,leaves:foliage.children.filter(o=>o.userData.organicLeaf).length,flowers:flowers.children.length,fruits:fruits.children.length};
+ g.userData.parts={vines,roots,skeleton,foliage,flowers,fruits};g.userData.morph=ci;
+ if(mut){
+  const aura=new THREE.Mesh(sphG,new THREE.MeshBasicMaterial({color:MUT[mut].em,transparent:true,opacity:.22,depthWrite:false}));
+  aura.scale.set(.45,.75,.45);aura.position.set(0,.75,0);g.add(aura);g.userData.orb=aura;
+ }
+ return g;
+}
+/* ---------------------------------------------------------------------
+   ECOLOGIA ESPACIAL V1 — competição por luz e espaço entre canteiros.
+   Modelo discreto e barato: vizinhança de Moore (8 células), distância
+   euclidiana, sombreamento ponderado pela altura/estágio dos vizinhos.
+   É uma aproximação de jogo, não uma simulação radiativa/CFD validada.
+--------------------------------------------------------------------- */
+function ecologyAtPlot(index){
+ const row=Math.floor(index/5),col=index%5;
+ let crowding=0,shadeX=0,shadeZ=0,shadeWeight=0;
+ for(let dr=-1;dr<=1;dr++)for(let dc=-1;dc<=1;dc++){
+  if(!dr&&!dc)continue;
+  const rr=row+dr,cc=col+dc;if(rr<0||rr>=5||cc<0||cc>=5)continue;
+  const neighbor=S.plots[rr*5+cc];if(!neighbor)continue;
+  const distance=Math.hypot(dr,dc),maturity=BOTANY.clamp(neighbor.p/Math.max(1,CROPS[neighbor.c].t));
+  const heightFactor=.35+.65*BOTANY.smooth(maturity);
+  const weight=heightFactor/(distance*distance);
+  crowding+=weight;
+  shadeX+=(-dc/distance)*weight;shadeZ+=(-dr/distance)*weight;shadeWeight+=weight;
+ }
+ const pressure=BOTANY.clamp(crowding/3.2);
+ const len=Math.hypot(shadeX,shadeZ)||1;
+ return {crowding:pressure,light:BOTANY.clamp(1-pressure*.58,.38,1),
+  openX:shadeX/len,openZ:shadeZ/len,shadeStrength:BOTANY.clamp(shadeWeight/2.2)};
+}
+function updateEcologicalMorphology(g,ci,ecology,time,index){
+ if(!g.userData.ecologyBase)g.userData.ecologyBase={scale:g.scale.clone()};
+ const base=g.userData.ecologyBase.scale,c=ecology.crowding;
+ // A planta sob competição investe relativamente mais em altura e menos em expansão lateral.
+ const lateral=1-.105*c,vertical=1+.17*c;
+ const lightSeeking=(1-ecology.light)*.11;
+ g.scale.set(base.x*lateral*(1+lightSeeking),base.y*vertical,base.z*lateral*(1+lightSeeking));
+ // Inclinação pequena, dirigida ao espaço menos sombreado; nunca substitui o eixo estrutural.
+ const lean=ecology.shadeStrength*.045;
+ g.rotation.x=ecology.openZ*lean+Math.sin(time*.8+index*.71)*.006;
+ g.rotation.z=ecology.openX*lean+Math.sin(time*.8+index*.71)*.009;
+ const parts=g.userData.parts;
+ if(parts?.foliage){
+  const spread=1+c*.08;
+  parts.foliage.scale.set(spread,1,spread);
+ }
+ // Partição funcional aproximada de biomassa, específica por hábito de crescimento.
+ const rootBias=ci===0?.34:(ci===1||ci===5?.18:.22);
+ const leafBias=ci===5?.52:(ci===6?.34:.40);
+ const fruitBias=BOTANY.clamp(.12+(g.userData.fspm?.vigor??.7)*.12,.10,.25);
+ const stress=1-ecology.light;
+ g.userData.biomass={root:rootBias+stress*.06,leaves:leafBias-stress*.035,
+  stem:BOTANY.clamp(1-rootBias-leafBias-fruitBias+stress*.025,.08,.5),fruit:fruitBias};
+ g.userData.ecology={...ecology,stress};
+}
+
+function updatePlantMorphology(g,ci,progress,time,index,sizeFactor=1){
+ const p=g.userData.parts;if(!p)return;
+ const t=BOTANY.clamp(progress),growth=BOTANY.smooth(t),
+       vigor=g.userData.fspm?.vigor??1,scale=(.88+.12*growth)*(.94+.06*vigor)*1.38;
+ g.scale.set(scale*sizeFactor,scale*sizeFactor*(.94+.12*vigor),scale*sizeFactor);
+ // Órgãos estruturais específicos da espécie aparecem em sequência acropetal.
+ p.skeleton.children.forEach(o=>{  const birth=o.userData.birth??.08;o.visible=t>=birth;
+  if(o.visible&&o.userData.organicLeaf){const local=BOTANY.smooth((t-birth)/Math.max(.12,1-birth));const base=o.userData.baseScale||(o.userData.baseScale=o.scale.clone());o.scale.copy(base).multiplyScalar(.18+.82*local)}
+ });
+ // Cada órgão nasce em um limiar próprio; a planta não é apenas um adulto encolhido.
+ p.foliage.children.forEach((o,j)=>{
+  const birth=o.userData.birth??.02;
+  o.visible=t>=birth;
+  if(o.visible){const local=BOTANY.smooth((t-birth)/Math.max(.12,1-birth));
+   if(o.userData.organicLeaf){const base=o.userData.baseScale||(o.userData.baseScale=o.scale.clone());o.scale.copy(base).multiplyScalar(.20+.80*local)}
+  }
+ });
+ p.vines.children.forEach(o=>{const b=o.userData.birth??.12;o.visible=t>=b});
+ p.roots.visible=ci===0&&t>.10;p.roots.scale.setScalar(.25+.75*growth);
+ p.flowers.children.forEach(o=>{const b=o.userData.birth??.48;o.visible=t>=b&&t<.94;
+  if(o.visible){const f=BOTANY.smooth((t-b)/.16);o.scale.setScalar(.18+.82*f)}
+ });
+ p.fruits.children.forEach(o=>{
+  const b=o.userData.birth??.68;o.visible=t>=b;
+  if(o.visible&&o.userData.baseScale){const f=BOTANY.smooth((t-b)/Math.max(.12,1-b));
+   const pulse=t>=1?1+.012*Math.sin(time*2.2+index*.7):1;
+   o.scale.copy(o.userData.baseScale).multiplyScalar((.08+.92*f)*pulse);
+  }
+ });
+ p.foliage.visible=t>.015;p.vines.visible=(ci===1||ci===4||ci===7)&&t>.12;
+ g.rotation.y=Math.sin(time*.22+index*.7)*.012;
+ g.rotation.z=Math.sin(time*.8+index*.71)*.009+(1-(g.userData.fspm?.lightResponse??1))*.018;
+ if(g.userData.orb){g.userData.orb.position.y=.95+Math.sin(time*2.2)*.035;g.userData.orb.visible=t>.2}
+}
+const plotM=[],pg=new THREE.BoxGeometry(1.78,.32,1.78),rimGeo=new THREE.BoxGeometry(1.82,.12,.12),sideGeo=new THREE.BoxGeometry(.12,.12,1.82);
+const rimMat=L(0xa9784d),soilTop=L(0x80583f),lockedSoil=L(0x3c4c43),lockedRim=L(0x536357);
+const lockBodyMat=L(0xd6b66b),lockDarkMat=L(0x26382f),lockTextMat=L(0xf4e8bd);
+function makeLockMarker(){
+ const badge=new THREE.Group();
+ const shackle=new THREE.Mesh(new THREE.TorusGeometry(.105,.027,7,16,Math.PI),lockBodyMat);
+ shackle.rotation.z=Math.PI;shackle.position.y=.19;badge.add(shackle);
+ const body=new THREE.Mesh(new THREE.BoxGeometry(.25,.19,.075),lockBodyMat);
+ body.position.y=.075;badge.add(body);
+ const keyhole=new THREE.Mesh(new THREE.CircleGeometry(.025,10),lockDarkMat);
+ keyhole.position.set(0,.075,.041);badge.add(keyhole);
+ // Sprite label remains legible from the garden camera at any zoom.
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=112;
+ const ctx=canvas.getContext('2d');
+ ctx.fillStyle='rgba(20,35,26,.88)';ctx.beginPath();ctx.roundRect(8,8,496,96,28);ctx.fill();
+ ctx.strokeStyle='rgba(239,218,153,.85)';ctx.lineWidth=5;ctx.stroke();
+ ctx.fillStyle='#f7edcf';ctx.font='bold 43px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('TERRENO BLOQUEADO',256,57);
+ const tex=new THREE.CanvasTexture(canvas);tex.encoding=THREE.sRGBEncoding;
+ const sprite=new THREE.Sprite(new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false}));
+ sprite.scale.set(1.38,.30,1);sprite.position.y=-.16;badge.add(sprite);
+ badge.position.set(0,.55,0);badge.userData.sprite=sprite;return badge;
+}
+function makeGrowthTimer(){
+ const canvas=document.createElement('canvas');canvas.width=512;canvas.height=128;
+ const ctx=canvas.getContext('2d');
+ const tex=new THREE.CanvasTexture(canvas);tex.encoding=THREE.sRGBEncoding;
+ const mat=new THREE.SpriteMaterial({map:tex,transparent:true,depthWrite:false,depthTest:true});
+ const sprite=new THREE.Sprite(mat);sprite.scale.set(1.18,.295,1);sprite.position.set(0,1.82,0);sprite.visible=false;
+ sprite.userData.canvas=canvas;sprite.userData.ctx=ctx;sprite.userData.texture=tex;sprite.userData.lastText='';
+ return sprite;
+}
+function updateGrowthTimer(sprite,remaining){
+ const seconds=Math.max(0,Math.ceil(remaining));
+ if(sprite.userData.lastText===String(seconds))return;
+ sprite.userData.lastText=String(seconds);
+ const ctx=sprite.userData.ctx,canvas=sprite.userData.canvas;
+ ctx.clearRect(0,0,canvas.width,canvas.height);
+ ctx.fillStyle='rgba(18,39,27,.94)';ctx.beginPath();ctx.roundRect(9,9,494,110,34);ctx.fill();
+ ctx.strokeStyle='rgba(202,226,174,.95)';ctx.lineWidth=5;ctx.stroke();
+ ctx.fillStyle='#e9f5dc';ctx.font='bold 43px system-ui';ctx.textAlign='center';ctx.textBaseline='middle';
+ const mm=Math.floor(seconds/60),ss=seconds%60;
+ ctx.fillText('⏳ '+(mm?String(mm).padStart(2,'0')+':':'')+String(ss).padStart(2,'0')+'  •  CRESCENDO',256,66);
+ sprite.userData.texture.needsUpdate=true;
+}
+for(let i=0;i<25;i++){
+ const m=new THREE.Mesh(pg,mDirt);m.position.set((i%5-2)*2,.16,(Math.floor(i/5)-2)*2);m.userData.pi=i;
+ const top=new THREE.Mesh(new THREE.BoxGeometry(1.58,.035,1.58),soilTop);top.position.y=.17;m.add(top);m.userData.top=top;
+ m.userData.rims=[];
+ for(const z of[-.86,.86]){const r=new THREE.Mesh(rimGeo,rimMat);r.position.set(0,.19,z);m.add(r);m.userData.rims.push(r)}
+ for(const x of[-.86,.86]){const r=new THREE.Mesh(sideGeo,rimMat);r.position.set(x,.19,0);m.add(r);m.userData.rims.push(r)}
+ const lock=makeLockMarker();m.add(lock);m.userData.lock=lock;
+ const timer=makeGrowthTimer();m.add(timer);m.userData.timer=timer;
+ scene.add(m);plotM.push(m)
+}
+function refresh(i){
+ const m=plotM[i],locked=rk[i]>=S.unlocked;
+ if(m.userData.g){const old=m.userData.g;m.remove(old);ResourceManager.disposeTree(old);m.userData.g=null}
+ m.material=locked?mLock:mDirt;m.userData.top.material=locked?lockedSoil:soilTop;
+ m.userData.rims.forEach(r=>r.material=locked?lockedRim:rimMat);
+ m.userData.lock.visible=locked;
+ m.scale.y=1;m.position.y=.16;
+ const p=S.plots[i];if(p&&!locked){const g=makePlant(p.c,p.m,i);g.position.y=.19;m.add(g);m.userData.g=g}
+ m.userData.timer.visible=!!p&&!locked&&p.p<CROPS[p.c].t;
+}
+
+/* chuva e brilhos */
+const DN=350,dp=new Float32Array(DN*3);for(let i=0;i<DN;i++){dp[i*3]=(Math.random()-.5)*20;dp[i*3+1]=Math.random()*12;dp[i*3+2]=(Math.random()-.5)*20}
+const dg=new THREE.BufferGeometry();dg.setAttribute('position',new THREE.BufferAttribute(dp,3));
+const dmat=new THREE.PointsMaterial({size:.1,transparent:true,opacity:0,depthWrite:false});
+const drops=new THREE.Points(dg,dmat);drops.frustumCulled=false;scene.add(drops);
+
+function fit(){const w=stage.clientWidth,h=stage.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix()}
+const resizeObserver=typeof ResizeObserver!=='undefined'?new ResizeObserver(fit):null;if(resizeObserver)resizeObserver.observe(stage);else addEventListener('resize',fit,{passive:true});fit();
+
+/* ---------- som e avisos ---------- */
+let AC;function beep(f,d,f2){try{AC=AC||new(window.AudioContext||window.webkitAudioContext)();if(AC.state==='suspended')AC.resume();const t=AC.currentTime,o=AC.createOscillator(),g=AC.createGain();o.type='sine';o.frequency.setValueAtTime(f,t);if(f2)o.frequency.exponentialRampToValueAtTime(f2,t+d);g.gain.setValueAtTime(.06,t);g.gain.exponentialRampToValueAtTime(.0001,t+d);o.connect(g);g.connect(AC.destination);o.start();o.stop(t+d)}catch(e){}}
+let tt;function toast(m){const t=$('#toast');t.textContent=m;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+function floaty(x,y,t){const e=document.createElement('div');e.className='pop';e.style.left=x+'px';e.style.top=y+'px';e.textContent=t;e.addEventListener('animationend',()=>e.remove());document.body.append(e)}
+const v3=new THREE.Vector3();
+function scr(o){o.getWorldPosition(v3);v3.y+=1;v3.project(cam);const b=cv.getBoundingClientRect();return[b.left+(v3.x+1)/2*b.width,b.top+(1-v3.y)/2*b.height]}
+
+/* ---------- Módulo GameActions: plantio, colheita, vendas e compras ---------- */
+const ripe=p=>p&&p.p>=CROPS[p.c].t;
+function harvest(i,x,y){const p=S.plots[i],C=CROPS[p.c];
+ const item={c:p.c,m:p.m,size:p.size||1,weightKg:p.weightKg||C.avgKg};
+ S.basket.push(item);S.plots[i]=null;refresh(i);
+ floaty(x,y,C.n+' · '+weightLabel(item.weightKg)+' · '+fmt(val(item))+' moedas'+(p.m?' · '+p.m:''));beep(660,.1,990)}
+function tap(i,x,y){
+ if(rk[i]>=S.unlocked){toast('Terreno bloqueado. Compre mais terrenos na loja.');return}
+ const p=S.plots[i];
+ if(!p){const s=S.sel;if(S.seeds[s]<1){toast('Sem sementes desse tipo. Escolha outra ou visite a loja.');return}
+  S.seeds[s]--;const size=randBetween(.85,MAX_SIZE_FACTOR);S.plots[i]={c:s,p:0,m:null,size,weightKg:weightFor(s,size)};refresh(i);beep(300,.08,420);ui();save();return}
+ if(!ripe(p)){toast(CROPS[p.c].n+': faltam '+Math.ceil((CROPS[p.c].t-p.p)/WEA[wi].sp)+' s');return}
+ harvest(i,x,y);ui();save()}
+const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
+cv.addEventListener('pointerdown',e=>{const b=cv.getBoundingClientRect();
+ ndc.set((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1);ray.setFromCamera(ndc,cam);
+ const h=ray.intersectObjects(plotM,true)[0];if(!h)return;
+ let o=h.object;while(o&&!('pi' in o.userData))o=o.parent;if(o)tap(o.userData.pi,e.clientX,e.clientY)});
+
+$('#hv').onclick=()=>{let n=0;S.plots.forEach((p,i)=>{if(ripe(p)){const[x,y]=scr(plotM[i]);harvest(i,x,y);n++}});if(n)toast('Colheita concluída: '+n+(n>1?' plantas':' planta'));ui();if(n)save()};
+$('#sl').onclick=()=>{const t=S.basket.reduce((a,b)=>a+val(b),0),n=S.basket.length;if(!n)return;S.money+=t;S.basket=[];beep(880,.15,1320);toast('Venda concluída: '+fmt(t)+' moedas');ui();save()};
+$('#sp').onclick=()=>{$('#shop').hidden=false;ui(1);$('#cl').focus()};
+$('#cl').onclick=()=>{$('#shop').hidden=true;$('#sp').focus()};
+$('#shop').addEventListener('pointerdown',e=>{if(e.target.id==='shop')$('#shop').hidden=true});
+const plotCost=()=>Math.floor(120*Math.pow(1.5,S.unlocked-9));
+$('#rows').onclick=e=>{const b=e.target.closest('button');if(!b||b.disabled||!$('#rows').contains(b))return;const k=b.dataset.b;
+ if(k==='p'){const c=plotCost();if(S.money<c||S.unlocked>=25)return;S.money-=c;S.unlocked++;refresh(rank[S.unlocked-1]);beep(500,.12,700)}
+ else{const i=+k,c=CROPS[i];if(S.money<c.cost||S.stock[i]<1)return;S.money-=c.cost;S.stock[i]--;S.seeds[i]++;S.sel=i;beep(420,.08,520)}
+ ui(1);save()};
+addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&!$('#shop').hidden){$('#shop').hidden=true;$('#sp').focus();return}
+ if(e.target.matches('input,textarea,button'))return;
+ const n=+e.key;if(n>=1&&n<=CROPS.length){S.sel=n-1;ui();save()}
+});
+
+/* ---------- Módulo HUD/MarketView: renderização declarativa do estado ---------- */
+const cropIcons=['🥕','🍓','🫐','🍅','🎃','🥬','🌻','🍉'];
+function renderSeedInventory(){
+ const host=$('#slots');
+ host.replaceChildren();
+ const owned=CROPS.map((crop,i)=>({crop,i,count:Math.max(0,Number(S.seeds[i])||0)})).filter(item=>item.count>0);
+ if(!owned.length){
+  const empty=document.createElement('div');
+  empty.className='inventory-empty';
+  empty.textContent='🌱 Nenhuma semente no inventário — visite a Loja para comprar.';
+  host.append(empty);
+  return;
+ }
+ owned.forEach(({crop,i,count})=>{
+  const b=document.createElement('button');
+  b.type='button';b.className='slot'+(S.sel===i?' sel':'');
+  b.innerHTML='<span class="slot-icon" aria-hidden="true">'+cropIcons[i]+'</span><span>'+crop.n+'</span><i>'+count+'</i>';
+  b.setAttribute('aria-label','Selecionar '+crop.n+', '+count+' sementes');
+  b.setAttribute('aria-pressed',String(S.sel===i));
+  b.onclick=()=>{S.sel=i;ui();save()};
+  host.append(b);
+ });
+}
+function renderShop(){let h='';
+ const icons=['🥕','🍓','🫐','🍅','🎃','🥬','🌻','🍉'];
+ const notes=['Raiz crocante · ciclo rápido','Frutos doces · bom rendimento','Cachos delicados · alto valor','Frutos suculentos · cultivo versátil','Fruto grande · recompensa elevada','Folhas crocantes · roseta compacta','Flor ornamental · capítulo de sementes','Ramos rasteiros · fruto volumoso'];
+ const available=CROPS.filter((c,i)=>S.stock[i]>0&&S.money>=c.cost).length;
+ const expansionCost=plotCost(),expansionAvailable=S.unlocked<25&&S.money>=expansionCost;
+ h+='<div class="market-wallet"><span>🪙 Seu saldo</span><strong>'+fmt(S.money)+' moedas</strong></div>';
+ h+='<div class="market-availability"><span class="availability-dot"></span><strong>'+available+'</strong> de '+CROPS.length+' sementes podem ser compradas agora'+(expansionAvailable?' · expansão disponível':'')+'</div>';
+ h+='<div class="market-section">Sementes disponíveis</div>';
+ CROPS.forEach((c,i)=>{
+  const inStock=S.stock[i]>0,affordable=S.money>=c.cost,can=inStock&&affordable;
+  const stockLabel=inStock?'Estoque: '+S.stock[i]:'Sem estoque no momento';
+  const stateClass=can?'affordable':'unaffordable';
+  const actionLabel=!inStock?'Sem estoque':can?'Comprar · '+fmt(c.cost)+' 🪙':'Faltam '+fmt(c.cost-S.money)+' 🪙';
+  const status=!inStock?'Reposição pendente':can?'Você pode comprar':'Saldo insuficiente';
+  h+='<div class="row market-item '+stateClass+'"><div class="crop-info"><div class="crop-icon">'+icons[i]+'</div><span><b>'+c.n+'</b><small>'+notes[i]+'<br>'+c.t+'s para crescer · '+fmt(pricePerKg(i))+' moedas/kg<br>Peso médio: '+weightLabel(c.avgKg)+' · máximo: '+weightLabel(c.avgKg*MAX_WEIGHT_RATIO)+'<br>'+stockLabel+'</small><em class="purchase-state">'+status+'</em></span></div><button class="btn market-buy" data-b="'+i+'" '+(!can?'disabled':'')+'>'+actionLabel+'</button></div>'
+ });
+ const pc=expansionCost,mx=S.unlocked>=25,pct=Math.round(S.unlocked/25*100),remaining=25-S.unlocked;
+ const expansionShortfall=Math.max(0,pc-S.money);
+ const expansionState=mx?'Todos os terrenos liberados':expansionAvailable?'Você pode expandir':'Saldo insuficiente';
+ const expansionLabel=mx?'Completo':expansionAvailable?'Expandir · '+fmt(pc)+' 🪙':'Faltam '+fmt(expansionShortfall)+' 🪙';
+ h+='<div class="market-section">Expansão da propriedade</div>';
+ h+='<div class="row market-item '+(expansionAvailable?'affordable':'unaffordable')+'"><div class="crop-info"><div class="crop-icon">🔓</div><span><b>Desbloquear próximo terreno</b><small>'+S.unlocked+' de 25 terrenos disponíveis · '+remaining+' bloqueados<br>'+(mx?'Todos os terrenos foram liberados!':'Amplie sua área de cultivo')+'<div class="market-progress"><i style="width:'+pct+'%"></i></div></small><em class="purchase-state">'+expansionState+'</em></span></div><button class="btn market-buy" data-b="p" '+(!expansionAvailable?'disabled':'')+'>'+expansionLabel+'</button></div>';
+ h+='<div class="market-hint"><span>🔒</span><span>Verde: compra disponível. Cinza: indisponível. Quando faltar dinheiro, o botão mostra exatamente quanto falta.</span></div>';
+ $('#rows').innerHTML=h}
+function ui(shop){const tot=S.basket.reduce((a,b)=>a+val(b),0);
+ $('#mon').textContent='🪙 '+fmt(S.money);$('#bas').textContent='🧺 Cesta '+S.basket.length;
+ $('#sl').textContent=S.basket.length?'Vender tudo ('+fmt(tot)+')':'Vender tudo';
+ $('#sl').title=S.basket.length?'Peso total: '+weightLabel(S.basket.reduce((a,b)=>a+(b.weightKg||CROPS[b.c].avgKg),0)):'A cesta está vazia';
+ $('#sl').disabled=!S.basket.length;
+ $('#hv').disabled=!S.plots.some(ripe);
+ renderSeedInventory();
+ if(shop&&!$('#shop').hidden)renderShop()}
+
+/* ---------- Módulo EnvironmentSimulation: clima e mutações ---------- */
+let wi=0,wLeft=40+Math.random()*20,wk=0;
+function weather(dt){wLeft-=dt;if(wLeft>0)return;
+ if(wi===0){wi=Math.random()<.7?1:2;wLeft=25;tint.set(WEA[wi].tint);toast('Clima: '+WEA[wi].n+'. Plantas crescem mais rápido e podem sofrer mutação.')}
+ else{wi=0;wLeft=40+Math.random()*30;toast('O tempo abriu.')}}
+
+/* ---------- Módulo Runtime: simulação desacoplada da renderização ---------- */
+for(let i=0;i<25;i++)refresh(i);ui();save();
+const clock={last:performance.now(),elapsed:0,uiAccumulator:0,accumulator:0,raf:0};
+const FIXED_STEP=1/30;
+function renderEnvironment(vd){
+ wk+=((wi?1:0)-wk)*Math.min(1,1.5*vd);
+ cur.copy(sky).lerp(tint,wk*.45);R.setClearColor(cur);scene.fog.color.copy(cur);
+ dmat.opacity=wk*.8;dmat.color.set(wi===2?0xffd84a:0xcfe8ff);dmat.size=wi===2?.16:.09;
+ const velocity=wi===2?2:16;
+ for(let i=0;i<DN;i++){let y=dp[i*3+1]-velocity*vd;if(y<0)y+=12;dp[i*3+1]=y}
+ dg.attributes.position.needsUpdate=true;
+}
+function renderCamera(){
+ const D=Math.max(17,16.5/cam.aspect);
+ cam.position.set(Math.sin(clock.elapsed*.2)*1.2,D*.8,D*.6);cam.lookAt(0,0,0);scene.fog.near=D+10;scene.fog.far=D+45;
+}
+function updateHud(dt){
+ clock.uiAccumulator+=dt;if(clock.uiAccumulator<.5)return;clock.uiAccumulator=0;
+ $('#wea').textContent=wi?(wi===1?'🌧️ ':'✨ ')+WEA[wi].n+' '+Math.ceil(wLeft)+' s':'☀️ Céu limpo';
+ $('#hv').disabled=!S.plots.some(ripe);$('#rt').textContent='Nova reposição em '+Math.ceil(S.restock)+' s';
+}
+function tick(now){
+ clock.raf=requestAnimationFrame(tick);
+ if(document.hidden){clock.last=now;return}
+ const frameDt=Math.min(Math.max(0,(now-clock.last)/1000),1);clock.last=now;
+ clock.accumulator+=frameDt;
+ // Simulação em passo fixo: a lógica não depende da frequência de renderização.
+ while(clock.accumulator>=FIXED_STEP){clock.elapsed+=FIXED_STEP;Simulation.step(FIXED_STEP);clock.accumulator-=FIXED_STEP}
+ const visualDt=Math.min(frameDt,.1);
+ renderEnvironment(visualDt);renderCamera();updateHud(frameDt);R.render(scene,cam);
+}
+clock.raf=requestAnimationFrame(tick);
+// Reconstrói a camada visual depois de perda/restauração do contexto WebGL.
+cv.addEventListener('webglcontextlost',event=>{event.preventDefault();toast('Renderização pausada: contexto gráfico perdido.')});
+cv.addEventListener('webglcontextrestored',()=>{for(let i=0;i<GameConfig.PLOT_COUNT;i++)refresh(i);fit();toast('Renderização gráfica restaurada.')});
+toast('Escolha uma semente, plante nos canteiros e colha quando os frutos aparecerem!');
+// Diagnóstico leve: disponível no console para inspeção sem expor o estado mutável.
+window.GardenDiagnostics=Object.freeze({version:'15.7.0',getSnapshot:()=>({money:S.money,seeds:[...S.seeds],basket:S.basket.length,unlocked:S.unlocked,planted:S.plots.filter(Boolean).length,renderer:R.info.render,memory:R.info.memory,botanicalEngine:'8 arquiteturas procedurais independentes + FSPM + competição espacial',plants:plotM.filter(m=>m.userData.g).map(m=>({species:m.userData.g.userData.morph,seed:m.userData.g.userData.seed,fspm:m.userData.g.userData.fspm,botanical:m.userData.g.userData.botanicalStats,ecology:m.userData.g.userData.ecology,biomass:m.userData.g.userData.biomass}))})});
+addEventListener('beforeunload',()=>{clearInterval(saveHandle);cancelAnimationFrame(clock.raf);save();resizeObserver?.disconnect();});
+</script>
+</body>
+</html>
