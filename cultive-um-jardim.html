@@ -239,7 +239,7 @@ body{display:flex;flex-direction:column;color:var(--text);font-family:"Baloo 2",
  grid-column:1/-1;
  grid-row:1;
  display:grid!important;
- grid-template-columns:repeat(8,minmax(0,1fr));
+ grid-template-columns:repeat(12,minmax(0,1fr));
  align-items:stretch;
  justify-content:stretch;
  gap:7px;
@@ -364,7 +364,7 @@ body{display:flex;flex-direction:column;color:var(--text);font-family:"Baloo 2",
 /* Inventário com oito espécies: desktop em uma linha, mobile com rolagem horizontal. */
 @media(max-width:560px){
  #slots:has(.slot){
-  grid-template-columns:repeat(8,minmax(76px,1fr));
+  grid-template-columns:repeat(12,minmax(76px,1fr));
   overflow-x:auto;
   overflow-y:hidden;
   overscroll-behavior-x:contain;
@@ -402,7 +402,11 @@ const CROPS=[
  {n:'Abóbora',cost:3500,t:80,v:6500,avgKg:3.2,col:0xff7a00,k:'pump',cnt:1,sz:.55,max:1,initialStock:1},
  {n:'Alface',cost:180,t:30,v:280,avgKg:.35,col:0x70a83b,k:'lettuce',cnt:1,sz:.38,max:4,initialStock:3},
  {n:'Girassol',cost:650,t:65,v:950,avgKg:.18,col:0xffc928,k:'sunflower',cnt:1,sz:.28,max:2,initialStock:1},
- {n:'Melancia',cost:1800,t:100,v:4200,avgKg:4.5,col:0x26934a,k:'watermelon',cnt:1,sz:.62,max:1,initialStock:1}
+ {n:'Melancia',cost:1800,t:100,v:4200,avgKg:4.5,col:0x26934a,k:'watermelon',cnt:1,sz:.62,max:1,initialStock:1},
+ {n:'Uva',cost:1250,t:70,v:2100,avgKg:.65,col:0x7540a8,k:'grape',cnt:8,sz:.16,max:3,regrow:true},
+ {n:'Milho',cost:420,t:55,v:760,avgKg:.42,col:0xf2c94c,k:'corn',cnt:1,sz:.42,max:3,initialStock:1},
+ {n:'Berinjela',cost:780,t:68,v:1250,avgKg:.48,col:0x713b91,k:'eggplant',cnt:2,sz:.34,max:2,regrow:true},
+ {n:'Pimentão',cost:560,t:58,v:920,avgKg:.30,col:0xd83b32,k:'pepper',cnt:3,sz:.28,max:3,regrow:true}
 ];
 // Crescimento balanceado pelo valor-base de venda: maior recompensa exige mais tempo.
 // A raiz quadrada mantém a progressão perceptível sem criar ciclos excessivamente longos.
@@ -941,6 +945,61 @@ function makePlant(ci,mut,seed=0){
    strip.rotation.x=Math.PI/2;strip.rotation.y=a;strip.position.y=.34;strip.scale.set(1,.78,1);
    part(strip,.72);fruits.add(strip);
   }
+ }else if(ci===8){ // UVA — videira lenhosa, gavinhas e cachos pendentes
+  branch(foliage,[[0,.05,0],[0,.38,0],[.08,.78,0],[.02,1.08,.02]],.034,botMat.stemDark,.035);
+  for(let k=0;k<6;k++){
+   const side=k%2?1:-1,y=.34+k*.12,base=[side*.04,y,0],tip=[side*(.48+.04*rnd(k)),y+.12,side*.08];
+   branch(vines,[[0,y,0],[side*.24,y+.08,0],tip],.012,botMat.stem,.10+k*.06);
+   leafAt(base,[tip[0],tip[1]+.12,tip[2]],.17,k,.09+k*.06,botMat.leafLight);
+   if(k%2===0){
+    const cx=side*.34,cz=.12;
+    branch(fruits,[[cx,y,cz],[cx+.025,y-.12,cz+.02],[cx,y-.24,cz]],.009,botMat.stemDark,.64);
+    for(let q=0;q<9;q++){
+     const a=q*BOTANY.GOLDEN_ANGLE,ring=.07+.025*(q%3);
+     fruitAt(cx+Math.cos(a)*ring,y-.19-(q%3)*.045,cz+Math.sin(a)*ring,.047,k*20+q,'berry',.72,fruitMat);
+    }
+   }
+  }
+  for(let k=0;k<4;k++){const a=k*Math.PI/2;branch(vines,[[0,.78,0],[Math.cos(a)*.22,.84,Math.sin(a)*.22],[Math.cos(a)*.38,.80,Math.sin(a)*.38]],.009,botMat.stemDark,.22)}
+ }else if(ci===9){ // MILHO — colmo ereto, folhas lineares e espiga lateral
+  branch(foliage,[[0,.03,0],[.015,.38,0],[-.012,.82,0],[.015,1.22,0],[0,1.55,0]],.052,botMat.stem,.025);
+  for(let k=0;k<8;k++){
+   const side=k%2?1:-1,y=.22+k*.16,a=side*(.28+.08*rnd(k));
+   const base=[0,y,0],tip=[side*(.48+.06*rnd(k+30)),y+.16,Math.sin(a)*.09];
+   leafAt(base,tip,.105,k,.06+k*.045,k%2?botMat.leafLight:botMat.leaf);
+   branch(foliage,[[0,y,0],[tip[0]*.5,y+.08,tip[2]*.5],tip],.012,botMat.stem,.07+k*.045);
+  }
+  const cob=new THREE.Mesh(new THREE.CylinderGeometry(.105,.12,.48,14,4),L(0xe8b83e));
+  cob.position.set(.16,.88,.08);cob.rotation.z=-.32;part(cob,.68);fruits.add(cob);
+  for(let k=0;k<10;k++){
+   const a=k*BOTANY.GOLDEN_ANGLE,y=.68+(k%5)*.09;
+   const kernel=new THREE.Mesh(sphG,L(k%3?0xf6d56a:0xe8b83e));
+   kernel.scale.set(.035,.045,.035);kernel.position.set(.16+Math.cos(a)*.105,y,.08+Math.sin(a)*.105);part(kernel,.76);fruits.add(kernel);
+  }
+  branch(foliage,[[0,1.48,0],[0,1.68,0],[.04,1.76,0]],.012,botMat.stemDark,.76);
+ }else if(ci===10){ // BERINJELA — arbusto ramificado e frutos oblongos pendentes
+  branch(foliage,[[0,.04,0],[.02,.42,0],[0,.82,0],[.04,1.12,0]],.038,botMat.stem,.035);
+  for(let k=0;k<6;k++){
+   const a=k*BOTANY.GOLDEN_ANGLE,dx=Math.cos(a),dz=Math.sin(a),y=.32+k*.12;
+   const end=[dx*(.38+.04*rnd(k)),y+.17,dz*(.38+.04*rnd(k))];
+   branch(foliage,[[0,y,0],[dx*.18,y+.09,dz*.18],end],.018,botMat.stem,.09+k*.06);
+   leafAt([dx*.15,y+.06,dz*.15],[end[0]+dx*.12,end[1]+.08,end[2]+dz*.12],.14,k,.12+k*.05,botMat.leafLight);
+   fruitAt(end[0]*.82,y-.13,end[2]*.82,.16,k,'oblong',.72,L(0x70409a));
+   blossomAt(end[0],y+.13,end[2],k,.055,.48,botMat.pale);
+  }
+ }else if(ci===11){ // PIMENTÃO — copa compacta, folhas ovais e frutos lobulados
+  branch(foliage,[[0,.04,0],[.015,.36,0],[-.02,.72,.01],[0,1.02,0]],.035,botMat.stem,.035);
+  for(let k=0;k<7;k++){
+   const a=k*BOTANY.GOLDEN_ANGLE,dx=Math.cos(a),dz=Math.sin(a),y=.25+k*.105;
+   const end=[dx*(.32+.04*rnd(k)),y+.13,dz*(.32+.04*rnd(k))];
+   branch(foliage,[[0,y,0],[dx*.14,y+.06,dz*.14],end],.016,botMat.stem,.09+k*.055);
+   leafAt([dx*.12,y+.05,dz*.12],[end[0]+dx*.15,end[1]+.09,end[2]+dz*.15],.13,k,.10+k*.05,botMat.leaf);
+   if(k%2===0){
+    fruitAt(end[0]*.82,y-.12,end[2]*.82,.135,k,'round',.72,fruitMat);
+    branch(fruits,[[end[0]*.82,y+.02,end[2]*.82],[end[0]*.82,y+.10,end[2]*.82]],.009,botMat.stemDark,.68);
+   }
+   if(k%3===0)blossomAt(end[0],y+.15,end[2],k,.05,.50,botMat.white);
+  }
  }
  // O esqueleto genérico anterior foi removido: cada espécie tem estrutura própria.
  g.add(vines,roots,foliage,flowers,fruits);
@@ -1031,7 +1090,7 @@ function updatePlantMorphology(g,ci,progress,time,index,sizeFactor=1){
    o.scale.copy(o.userData.baseScale).multiplyScalar((.08+.92*f)*pulse);
   }
  });
- p.foliage.visible=t>.015;p.vines.visible=(ci===1||ci===4||ci===7)&&t>.12;
+ p.foliage.visible=t>.015;p.vines.visible=(ci===1||ci===4||ci===7||ci===8)&&t>.12;
  g.rotation.y=Math.sin(time*.22+index*.7)*.012;
  g.rotation.z=Math.sin(time*.8+index*.71)*.009+(1-(g.userData.fspm?.lightResponse??1))*.018;
  if(g.userData.orb){g.userData.orb.position.y=.95+Math.sin(time*2.2)*.035;g.userData.orb.visible=t>.2}
@@ -1153,7 +1212,7 @@ addEventListener('keydown',e=>{
 });
 
 /* ---------- Módulo HUD/MarketView: renderização declarativa do estado ---------- */
-const cropIcons=['🥕','🍓','🫐','🍅','🎃','🥬','🌻','🍉'];
+const cropIcons=['🥕','🍓','🫐','🍅','🎃','🥬','🌻','🍉','🍇','🌽','🍆','🫑'];
 function renderSeedInventory(){
  const host=$('#slots');
  host.replaceChildren();
@@ -1176,8 +1235,8 @@ function renderSeedInventory(){
  });
 }
 function renderShop(){let h='';
- const icons=['🥕','🍓','🫐','🍅','🎃','🥬','🌻','🍉'];
- const notes=['Raiz crocante · ciclo rápido','Frutos doces · bom rendimento','Cachos delicados · alto valor','Frutos suculentos · cultivo versátil','Fruto grande · recompensa elevada','Folhas crocantes · roseta compacta','Flor ornamental · capítulo de sementes','Ramos rasteiros · fruto volumoso'];
+ const icons=['🥕','🍓','🫐','🍅','🎃','🥬','🌻','🍉','🍇','🌽','🍆','🫑'];
+ const notes=['Raiz crocante · ciclo rápido','Frutos doces · bom rendimento','Cachos delicados · alto valor','Frutos suculentos · cultivo versátil','Fruto grande · recompensa elevada','Folhas crocantes · roseta compacta','Flor ornamental · capítulo de sementes','Ramos rasteiros · fruto volumoso','Videira produtiva · cachos de bagas','Colmo alto · espiga dourada','Arbusto ramificado · frutos oblongos','Copa compacta · frutos coloridos'];
  const available=CROPS.filter((c,i)=>S.stock[i]>0&&S.money>=c.cost).length;
  const expansionCost=plotCost(),expansionAvailable=S.unlocked<25&&S.money>=expansionCost;
  h+='<div class="market-wallet"><span>🪙 Seu saldo</span><strong>'+fmt(S.money)+' moedas</strong></div>';
