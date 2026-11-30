@@ -652,6 +652,81 @@ body{min-height:100%;min-height:100dvh}
   }
 }
 
+
+/* === Padrao global dos dialogos: maximo 70% da altura do viewport === */
+#ov:not([hidden]){
+  display:flex;
+  align-items:center !important;
+  justify-content:center !important;
+  overflow:hidden !important;
+  overscroll-behavior:contain;
+}
+#ov > .card{
+  box-sizing:border-box;
+  flex:0 1 auto;
+  height:auto !important;
+  min-height:0 !important;
+  max-height:70dvh !important;
+  margin:0 !important;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  overscroll-behavior:contain;
+  scrollbar-gutter:stable;
+}
+/* Loja: caixa limitada a 70%; somente a lista de skins rola internamente. */
+#ov > .card.shop-mode{
+  flex:0 1 auto;
+  height:70dvh !important;
+  min-height:0 !important;
+  max-height:70dvh !important;
+  overflow:hidden !important;
+}
+#ov > .card.shop-mode #shop-panel:not([hidden]){
+  display:grid;
+  flex:1 1 0 !important;
+  height:auto !important;
+  min-height:0 !important;
+  max-height:none !important;
+  overflow-x:hidden !important;
+  overflow-y:auto !important;
+  overscroll-behavior:contain;
+  -webkit-overflow-scrolling:touch;
+}
+/* O enquadramento permanece centralizado em retrato, paisagem e mobile. */
+@media (max-width:700px),(pointer:coarse){
+  #ov:not([hidden]){
+    align-items:center !important;
+    justify-content:center !important;
+    overflow:hidden !important;
+    padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left)) !important;
+  }
+  #ov > .card{
+    width:min(100%,440px);
+    max-height:70dvh !important;
+    height:auto !important;
+    margin:0 !important;
+  }
+  #ov > .card.shop-mode{
+    width:min(100%,480px);
+    height:70dvh !important;
+    max-height:70dvh !important;
+    min-height:0 !important;
+    margin:0 !important;
+    overflow:hidden !important;
+  }
+  #ov > .card.shop-mode #shop-panel:not([hidden]){
+    flex:1 1 0 !important;
+    height:auto !important;
+    min-height:0 !important;
+    max-height:none !important;
+    overflow-x:hidden !important;
+    overflow-y:auto !important;
+  }
+}
+@media (max-height:420px){
+  #ov > .card.shop-mode{height:70dvh !important;max-height:70dvh !important}
+}
+
 </style>
 </head>
 <body>

@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.29.45",
+  "version": "2026.11.29.46",
   "updatedAt": "2026-11-29",
-  "reason": "dino-shop-layer-and-mobile-scroll-fix"
+  "reason": "all-dialogs-max-70vh-centered"
 }
