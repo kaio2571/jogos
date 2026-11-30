@@ -1392,6 +1392,7 @@ function render(){
   if(!f.h)f.g.rotation.y=f.dir>0?0:Math.PI;
   const u=f.g.userData;
   if(u.pv)u.pv.rotation.y=Math.sin(t*9+f.ph)*.5;
+  if(u.horseDorsal)u.horseDorsal.rotation.y=Math.sin(t*7+f.ph)*.16;
   if(u.ten)u.ten.forEach((n,i)=>n.rotation.z=Math.sin(t*3+i)*.3);
  }
  weeds.forEach(w=>w.rotation.z=Math.sin(t*1.4+w.userData.ph)*.18);
