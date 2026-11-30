@@ -22,6 +22,39 @@ canvas{width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
 #ov button{margin-top:10px;font:inherit;font-weight:700;font-size:clamp(15px,2.6vw,22px);padding:.6em 1.6em;border:0;border-radius:99px;background:#ffd23f;color:#3a2a00;cursor:pointer}
 #ov button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #ov{overflow-y:auto;justify-content:safe center}
+
+/* Tela inicial: hierarquia visual limpa, foco no convite para jogar. */
+#ov.menu-screen{background:linear-gradient(180deg,rgba(4,25,39,.24),rgba(3,20,34,.78) 40%,rgba(2,17,30,.9));backdrop-filter:blur(2px);padding:clamp(14px,3vw,30px);overflow:auto}
+#ov.menu-screen .menu-panel{flex-direction:column;width:min(100%,560px);padding:clamp(22px,4vw,38px);border:1px solid rgba(195,235,247,.2);border-radius:26px;background:linear-gradient(145deg,rgba(9,47,67,.91),rgba(5,29,48,.91));box-shadow:0 22px 65px rgba(0,10,25,.38),inset 0 1px rgba(255,255,255,.08);display:flex;align-items:center;gap:14px}
+#ov.menu-screen .menu-kicker{font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:#8de1e8}
+#ov.menu-screen h1{font-size:clamp(34px,6.5vw,58px);line-height:1.02;letter-spacing:-.045em;text-shadow:0 4px 22px rgba(0,0,0,.24)}
+#ov.menu-screen h1 span{color:#ffd45d}
+#ov.menu-screen .menu-lead{font-size:clamp(14px,2vw,17px);line-height:1.5;color:#d5edf4;max-width:390px}
+#ov.menu-screen .menu-stats{display:flex;justify-content:center;flex-wrap:wrap;gap:8px}
+#ov.menu-screen .menu-stats span{padding:7px 12px;border:1px solid rgba(160,224,237,.2);border-radius:999px;background:rgba(132,210,226,.09);font-size:12px;font-weight:700;color:#d9f6fa}
+#ov.menu-screen .menu-actions{width:min(100%,330px);display:flex;flex-direction:column;gap:10px}
+#ov.menu-screen .menu-play{margin:0;width:100%;min-height:54px;border-radius:16px;background:linear-gradient(180deg,#ffe17b,#ffc83e);color:#3a2a00;font-size:18px;box-shadow:0 7px 0 #c58c25,0 12px 24px rgba(0,0,0,.2);transition:transform .15s,filter .15s}
+#ov.menu-screen .menu-play:hover{filter:brightness(1.06);transform:translateY(-2px)}
+#ov.menu-screen .menu-links{display:flex;justify-content:center;gap:10px}
+#ov.menu-screen .menu-links button{margin:0;padding:9px 14px;border:1px solid rgba(210,239,246,.22);border-radius:12px;background:rgba(255,255,255,.08);color:#e8f8fb;font-size:13px;font-weight:650}
+#ov.menu-screen .menu-hint{font-size:11px;color:#9bbdc9;letter-spacing:.02em}
+@media(max-width:700px){
+ #ov.menu-screen{padding:16px}
+ #ov.menu-screen .menu-panel{gap:12px;padding:22px 18px;border-radius:22px}
+ #ov.menu-screen h1{font-size:clamp(34px,9vw,48px)}
+ #ov.menu-screen .menu-lead{font-size:14px}
+ #ov.menu-screen .menu-hint{font-size:10px}
+}
+@media(max-height:520px){
+ #ov.menu-screen .menu-panel{gap:8px;padding:14px 20px}
+ #ov.menu-screen .menu-kicker{font-size:9px}
+ #ov.menu-screen h1{font-size:34px}
+ #ov.menu-screen .menu-lead{font-size:12px}
+ #ov.menu-screen .menu-stats span{padding:5px 9px}
+ #ov.menu-screen .menu-play{min-height:44px}
+ #ov.menu-screen .menu-hint{display:none}
+}
+
 #ov button:disabled,#sb:disabled{opacity:.45;cursor:not-allowed}
 .r{display:flex;justify-content:space-between;align-items:center;gap:12px;background:rgba(255,255,255,.1);border-radius:12px;padding:8px 12px;width:min(540px,100%);text-align:left;font-size:clamp(12px,2vw,15px)}
 #ov .r b{font-size:1em;color:#fff}
@@ -1226,8 +1259,22 @@ function drop(f){
  materials.forEach(v=>v.dispose());
  geometries.forEach(v=>v.dispose());
 }
-function show(h,body,btn){ov.innerHTML='<h1>'+h+'</h1>'+body+'<button>'+btn+'</button>';ov.style.display='flex'}
-function menu(){show('Pesca Feliz 3D',`<p>Explore as profundezas, descubra ${TYPES.length} espécies, explore 6 regiões, complete missões e aprimore seu equipamento.</p><p>A linha alcança águas mais profundas; o anzol suporta peixes maiores; a isca melhora a chance de encontrar espécies raras. Melhorias exigem mais planejamento, e a venda dos peixes rende um pouco menos.</p><p>Evite águas-vivas: o choque faz os peixes escaparem. Venda seu cesto na loja para financiar melhorias.</p><p>Descobertas: ${seen.length}/${TYPES.length} · Peixes capturados: ${totalCaught}</p><button data-a="missions">Missões</button> <button data-a="collection">Enciclopédia</button>`,'Jogar')}
+function show(h,body,btn){ov.classList.remove('menu-screen');ov.innerHTML='<h1>'+h+'</h1>'+body+'<button>'+btn+'</button>';ov.style.display='flex'}
+function menu(){
+ ov.classList.add('menu-screen');
+ ov.innerHTML=`<section class="menu-panel">
+  <div class="menu-kicker">Uma aventura sob as ondas</div>
+  <h1>Pesca Feliz <span>3D</span></h1>
+  <p class="menu-lead">Respire fundo, lance a linha e descubra o que vive nas profundezas.</p>
+  <div class="menu-stats"><span>🐟 ${TYPES.length} espécies</span><span>🌊 6 regiões</span><span>🏆 ${seen.length} descobertas</span></div>
+  <div class="menu-actions">
+   <button class="menu-play" data-start="1">🎣 Começar a pescar</button>
+   <div class="menu-links"><button data-a="missions">Missões</button><button data-a="collection">Enciclopédia</button></div>
+  </div>
+  <p class="menu-hint">Use o joystick ou A/D para navegar · Toque em lançar para pescar</p>
+ </section>`;
+ ov.style.display='flex';
+}
 function start(){
  startFishingMusic();
  fish.forEach(drop);fish=[];state='play';cameraAtSurface=false;cameraSurfaceBlend=0;hook.mode='idle';hook.caught=[];hook.y=IDLE;
