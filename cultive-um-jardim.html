@@ -1608,7 +1608,7 @@ function renderShop(){let h='';
  h+='<div class="market-wallet"><span>🪙 Seu saldo</span><strong>'+fmt(S.money)+' moedas</strong></div>';
  h+='<div class="market-availability"><span class="availability-dot"></span><strong>'+available+'</strong> de '+CROPS.length+' sementes podem ser compradas agora'+(expansionAvailable?' · expansão disponível':'')+'</div>';
  h+='<div class="market-section">Sementes disponíveis</div>';
- CROPS.forEach((c,i)=>{
+ CROPS.map((c,i)=>({crop:c,index:i})).sort((a,b)=>a.crop.cost-b.crop.cost||a.index-b.index).forEach(({crop:c,index:i})=>{
   const inStock=S.stock[i]>0,affordable=S.money>=c.cost,can=inStock&&affordable;
   const stockLabel=inStock?'Estoque: '+S.stock[i]:'Sem estoque no momento';
   const stateClass=can?'affordable':'unaffordable';
