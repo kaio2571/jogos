@@ -228,7 +228,7 @@ body{display:flex;flex-direction:column;color:var(--text);font-family:"Baloo 2",
 /* V12 — Layout estabilizado: inventário ocupa uma linha própria; ações ficam abaixo. */
 #dock{
  display:grid!important;
- grid-template-columns:repeat(3,minmax(0,1fr));
+ grid-template-columns:repeat(4,minmax(0,1fr));
  grid-template-rows:68px auto;
  align-items:stretch;
  gap:7px;
@@ -321,8 +321,10 @@ body{display:flex;flex-direction:column;color:var(--text);font-family:"Baloo 2",
  white-space:nowrap;
 }
 #hv{grid-column:1}
-#sl{grid-column:2}
-#sp{grid-column:3}
+#rm{grid-column:2;background:linear-gradient(180deg,#f2e7d5,#e5d3b7);border-color:#cbb28d;color:#674c2e}
+#rm.active{background:linear-gradient(180deg,#c97852,#a84f36);border-color:#8e402d;color:#fff;box-shadow:0 0 0 3px rgba(183,91,58,.18)}
+#sl{grid-column:3}
+#sp{grid-column:4}
 @media(max-width:560px){
  #dock{
   grid-template-rows:64px auto;
@@ -387,7 +389,7 @@ body{display:flex;flex-direction:column;color:var(--text);font-family:"Baloo 2",
   <div id="toast"></div>
   <div id="shop" hidden><div class="card"><h2 class="market-header"><span>🌿 Mercado & expansão</span><button id="cl" class="market-close" type="button" aria-label="Fechar loja" title="Fechar loja">×</button></h2><div id="rows"></div><p id="rt"></p><p>Invista em sementes, acompanhe seu saldo e amplie sua propriedade para cultivar ainda mais.</p></div></div>
 </div>
-<div id="dock"><div id="slots" aria-label="Selecionar sementes"></div><button id="hv" class="btn" title="Colher todas as plantas maduras">🌾 Colher tudo</button><button id="sl" class="btn" title="Vender os itens da cesta">🪙 Vender tudo</button><button id="sp" class="btn pri">🛒 Loja</button></div>
+<div id="dock"><div id="slots" aria-label="Selecionar sementes"></div><button id="hv" class="btn" title="Colher todas as plantas maduras">🌾 Colher tudo</button><button id="rm" class="btn" type="button" aria-pressed="false" title="Ativar a pá e tocar em uma planta para removê-la">🪏 Remover</button><button id="sl" class="btn" title="Vender os itens da cesta">🪙 Vender tudo</button><button id="sp" class="btn pri">🛒 Loja</button></div>
 
 <!-- Dependência de renderização. Para operação 100% offline, disponibilize three.min.js localmente em ./vendor/three.min.js. -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
@@ -1185,9 +1187,12 @@ function harvest(i,x,y){const p=S.plots[i],C=CROPS[p.c];
  if(C.regrow){p.p=0;p.m=null;p.weightKg=weightFor(p.c,p.size||1)}else S.plots[i]=null;
  refresh(i);
  floaty(x,y,C.n+' · '+weightLabel(item.weightKg)+' · '+fmt(val(item))+' moedas'+(p.m?' · '+p.m:''));beep(660,.1,990)}
+let shovelMode=false;
+function setShovelMode(active){shovelMode=!!active;const b=$('#rm');b.classList.toggle('active',shovelMode);b.setAttribute('aria-pressed',String(shovelMode));b.textContent=shovelMode?'🪏 Toque na planta':'🪏 Remover';}
 function tap(i,x,y){
  if(rk[i]>=S.unlocked){toast('Terreno bloqueado. Compre mais terrenos na loja.');return}
  const p=S.plots[i];
+ if(shovelMode){if(!p){toast('Não há planta neste canteiro para remover.');return}const name=CROPS[p.c].n;S.plots[i]=null;refresh(i);setShovelMode(false);toast(name+' removida. A semente não foi reembolsada.');beep(240,.1,150);ui();save();return}
  if(!p){const s=S.sel;if(S.seeds[s]<1){toast('Sem sementes desse tipo. Escolha outra ou visite a loja.');return}
   S.seeds[s]--;const size=randBetween(.85,MAX_SIZE_FACTOR);S.plots[i]={c:s,p:0,m:null,size,weightKg:weightFor(s,size)};refresh(i);beep(300,.08,420);ui();save();return}
  if(!ripe(p)){toast(CROPS[p.c].n+': faltam '+Math.ceil((CROPS[p.c].t-p.p)/WEA[wi].sp)+' s');return}
@@ -1195,6 +1200,7 @@ function tap(i,x,y){
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
 // A interação de canteiros é processada no encerramento do gesto capturado.
 
+$('#rm').onclick=()=>{setShovelMode(!shovelMode);toast(shovelMode?'Pá ativada: toque em uma planta para removê-la.':'Modo de remoção cancelado.');};
 $('#hv').onclick=()=>{let n=0;S.plots.forEach((p,i)=>{if(ripe(p)){const[x,y]=scr(plotM[i]);harvest(i,x,y);n++}});if(n)toast('Colheita concluída: '+n+(n>1?' plantas':' planta'));ui();if(n)save()};
 $('#sl').onclick=()=>{const t=S.basket.reduce((a,b)=>a+val(b),0),n=S.basket.length;if(!n)return;S.money+=t;S.basket=[];beep(880,.15,1320);toast('Venda concluída: '+fmt(t)+' moedas');ui();save()};
 $('#sp').onclick=()=>{$('#shop').hidden=false;ui(1);$('#cl').focus()};
@@ -1357,7 +1363,7 @@ cv.addEventListener('webglcontextlost',event=>{event.preventDefault();toast('Ren
 cv.addEventListener('webglcontextrestored',()=>{for(let i=0;i<GameConfig.PLOT_COUNT;i++)refresh(i);fit();toast('Renderização gráfica restaurada.')});
 toast('Escolha uma semente, plante nos canteiros e colha quando os frutos aparecerem!');
 // Diagnóstico leve: disponível no console para inspeção sem expor o estado mutável.
-window.GardenDiagnostics=Object.freeze({version:'15.7.0',getSnapshot:()=>({money:S.money,seeds:[...S.seeds],basket:S.basket.length,unlocked:S.unlocked,planted:S.plots.filter(Boolean).length,renderer:R.info.render,memory:R.info.memory,botanicalEngine:'8 arquiteturas procedurais independentes + FSPM + competição espacial',plants:plotM.filter(m=>m.userData.g).map(m=>({species:m.userData.g.userData.morph,seed:m.userData.g.userData.seed,fspm:m.userData.g.userData.fspm,botanical:m.userData.g.userData.botanicalStats,ecology:m.userData.g.userData.ecology,biomass:m.userData.g.userData.biomass}))})});
+window.GardenDiagnostics=Object.freeze({version:'15.8.0',getSnapshot:()=>({money:S.money,seeds:[...S.seeds],basket:S.basket.length,unlocked:S.unlocked,planted:S.plots.filter(Boolean).length,renderer:R.info.render,memory:R.info.memory,botanicalEngine:'8 arquiteturas procedurais independentes + FSPM + competição espacial',plants:plotM.filter(m=>m.userData.g).map(m=>({species:m.userData.g.userData.morph,seed:m.userData.g.userData.seed,fspm:m.userData.g.userData.fspm,botanical:m.userData.g.userData.botanicalStats,ecology:m.userData.g.userData.ecology,biomass:m.userData.g.userData.biomass}))})});
 addEventListener('beforeunload',()=>{clearInterval(saveHandle);cancelAnimationFrame(clock.raf);save();resizeObserver?.disconnect();});
 </script>
 </body>
