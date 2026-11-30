@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.30.47",
+  "version": "2026.11.30.48",
   "updatedAt": "2026-11-30",
-  "reason": "add-cultive-um-jardim"
+  "reason": "fix-games-catalog-array-syntax"
 }
