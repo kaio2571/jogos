@@ -1197,7 +1197,7 @@ function ui(shop){const tot=S.basket.reduce((a,b)=>a+val(b),0);
  $('#sl').disabled=!S.basket.length;
  $('#hv').disabled=!S.plots.some(ripe);
  renderSeedInventory();
- if(shop&&!$('#shop').hidden)renderShop()}
+ if(!$('#shop').hidden)renderShop()}
 
 /* ---------- Módulo EnvironmentSimulation: clima e mutações ---------- */
 let wi=0,wLeft=40+Math.random()*20,wk=0;
