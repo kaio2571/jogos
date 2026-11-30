@@ -44,3 +44,10 @@ test('fish capture collision includes the Z axis', () => {
   assert.equal(hookHitsFish({ ...fish, z: 2.3 }, 0, 0, 0), true);
   assert.equal(hookHitsFish({ ...fish, z: 2.5 }, 0, 0, 0), false);
 });
+
+
+test('starting from the main menu removes its forced-visible CSS class', () => {
+  const start = html.match(/function start\(\)\{[\s\S]*?\n\}/)?.[0] ?? '';
+  assert.match(start, /ov\.classList\.remove\('menu-screen'\)/);
+  assert.match(start, /ov\.style\.display='none'/);
+});
