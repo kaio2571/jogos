@@ -879,7 +879,7 @@ function applyMpSnapshot(m){
  if(netRole!=='guest'||!m||m.protocolVersion!==MP_PROTOCOL_VERSION||
     !Number.isSafeInteger(m.worldSeed)||m.worldSeed<=0||m.worldSeed>0xffffffff||
     !Number.isSafeInteger(m.seq)||m.seq<1||
-    !Number.isSafeInteger(m.simTick)||m.simTick<0||m.simTick>18000||
+    !Number.isSafeInteger(m.simTick)||m.simTick<0||
     !['run','paused','over'].includes(m.state)||
     !Array.isArray(m.players)||m.players.length!==2)return;
  const validPlayers=m.players.every(p=>p&&typeof p.alive==='boolean'&&
@@ -895,6 +895,7 @@ function applyMpSnapshot(m){
  }
  if(m.seq<=mpLastSnapshotSeq||m.simTick<mpHostTick)return;
  if(!mpPlayers){
+  if(m.simTick>18000){mpStatus('A sincronização inicial demorou demais. Reconecte para reconstruir a pista.');return;}
   setWorldSeed(m.worldSeed);reset();
   mpPlayers=m.players.map(p=>({...p,vy:0}));
   mpLocalWorldTick=0;mpSimTime=0;state='run';
