@@ -402,6 +402,14 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
  .joystickKnob span{width:18px!important}
 }
 
+
+/* Correção final da tela de entrada: centralização real em todos os viewports. */
+#ov.menu-screen{display:flex!important;flex-direction:column!important;justify-content:center!important;align-items:center!important;min-height:0!important;overflow-y:auto!important}
+#ov.menu-screen .menu-panel{margin:auto!important;flex:0 0 auto!important}
+@media(max-height:520px){
+ #ov.menu-screen{justify-content:center!important;padding-top:10px!important;padding-bottom:10px!important}
+ #ov.menu-screen .menu-panel{padding:14px 18px!important;gap:8px!important}
+}
 </style>
 </head>
 <body>
@@ -1117,40 +1125,78 @@ const bs={x:-1.9,vx:0,ax:0},hook={x:0,y:IDLE,mode:'idle',caught:[]};
 let camFollowX=bs.x;
 const $=id=>document.getElementById(id);
 let ac;function beep(f,d=.1,ty='sine',v=.05){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
- // Trilha original de pesca: tema instrumental suave em pentatônica, sintetizado localmente.
- let musicEnabled=true,musicTimer=null,musicStep=0,musicNext=0,musicBus=null;
- const musicMelody=[587.33,0,659.25,783.99,0,659.25,587.33,493.88,523.25,0,587.33,659.25,0,523.25,493.88,440];
- const musicChords=[[146.83,174.61,220.00],[130.81,164.81,196.00],[110.00,146.83,174.61],[130.81,164.81,196.00]];
- function musicNote(freq,when,duration,volume,wave='sine'){
-  if(!ac||!musicBus||!freq)return;
-  const osc=ac.createOscillator(),gain=ac.createGain();
-  osc.type=wave;osc.frequency.setValueAtTime(freq,when);
+ // Trilha original "Maré Serena": arranjo ambiente com piano macio, pads e baixo leve.
+ let musicEnabled=true,musicTimer=null,musicStep=0,musicNext=0,musicBus=null,musicReverb=null;
+ const musicBpm=82,musicBeat=60/musicBpm;
+ const musicProgressions=[
+  {pad:[261.63,329.63,392.00,493.88],bass:130.81,arp:[523.25,659.25,783.99,659.25,587.33,659.25,783.99,659.25]},
+  {pad:[196.00,246.94,293.66,392.00],bass:98.00,arp:[493.88,587.33,783.99,587.33,493.88,587.33,698.46,587.33]},
+  {pad:[164.81,196.00,246.94,329.63],bass:82.41,arp:[493.88,587.33,659.25,587.33,493.88,587.33,783.99,587.33]},
+  {pad:[146.83,220.00,293.66,369.99],bass:73.42,arp:[440.00,554.37,659.25,554.37,493.88,554.37,659.25,554.37]}
+ ];
+ function makeMusicReverb(){
+  const length=Math.floor(ac.sampleRate*1.65),buffer=ac.createBuffer(2,length,ac.sampleRate);
+  for(let ch=0;ch<2;ch++){const data=buffer.getChannelData(ch);for(let i=0;i<length;i++){const fade=Math.pow(1-i/length,3.2);data[i]=(Math.random()*2-1)*fade*.22}}
+  const convolver=ac.createConvolver();convolver.buffer=buffer;return convolver;
+ }
+ function musicEnvelope(gain,when,attack,hold,release,peak){
   gain.gain.setValueAtTime(.0001,when);
-  gain.gain.exponentialRampToValueAtTime(volume,when+.035);
-  gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
-  osc.connect(gain);gain.connect(musicBus);osc.start(when);osc.stop(when+duration+.03);
+  gain.gain.exponentialRampToValueAtTime(peak,when+attack);
+  gain.gain.setValueAtTime(peak,when+attack+hold);
+  gain.gain.exponentialRampToValueAtTime(.0001,when+attack+hold+release);
+ }
+ function musicPluck(freq,when,volume=.045){
+  const osc=ac.createOscillator(),sub=ac.createOscillator(),filter=ac.createBiquadFilter(),env=ac.createGain();
+  osc.type='triangle';osc.frequency.setValueAtTime(freq,when);
+  sub.type='sine';sub.frequency.setValueAtTime(freq*2.002,when);
+  filter.type='lowpass';filter.frequency.setValueAtTime(2300,when);filter.frequency.exponentialRampToValueAtTime(850,when+.42);filter.Q.value=.55;
+  musicEnvelope(env,when,.012,.025,.52,volume);
+  osc.connect(filter);sub.connect(filter);filter.connect(env);env.connect(musicBus);env.connect(musicReverb);
+  osc.start(when);sub.start(when);osc.stop(when+.58);sub.stop(when+.58);
+ }
+ function musicPad(notes,when){
+  notes.forEach((freq,index)=>{
+   const osc=ac.createOscillator(),filter=ac.createBiquadFilter(),env=ac.createGain();
+   osc.type=index===0?'triangle':'sine';osc.frequency.setValueAtTime(freq,when);
+   osc.detune.value=(index-1.5)*2.5;
+   filter.type='lowpass';filter.frequency.value=760;filter.Q.value=.4;
+   musicEnvelope(env,when,.85,1.45,1.05,.012);
+   osc.connect(filter);filter.connect(env);env.connect(musicBus);env.connect(musicReverb);
+   osc.start(when);osc.stop(when+3.4);
+  });
+ }
+ function musicBass(freq,when){
+  const osc=ac.createOscillator(),env=ac.createGain(),filter=ac.createBiquadFilter();
+  osc.type='sine';osc.frequency.value=freq;
+  filter.type='lowpass';filter.frequency.value=230;
+  musicEnvelope(env,when,.04,.32,.42,.038);
+  osc.connect(filter);filter.connect(env);env.connect(musicBus);
+  osc.start(when);osc.stop(when+.82);
  }
  function musicTick(){
   if(!musicEnabled||!ac||ac.state!=='running')return;
-  const beat=.48,lookAhead=.12;
+  const lookAhead=.16;
   while(musicNext<ac.currentTime+lookAhead){
-   const step=musicStep%16,when=musicNext,melody=musicMelody[step];
-   if(melody)musicNote(melody,when,.34,.026,'triangle');
-   if(step%4===0){
-    const chord=musicChords[Math.floor(musicStep/16)%musicChords.length];
-    chord.forEach(n=>musicNote(n/2,when,.95,.012,'sine'));
-    musicNote(chord[0]/2,when,.62,.025,'sine');
-   }
-   if(step%2===1&&step%4!==3)musicNote([293.66,329.63,392,349.23][Math.floor(step/4)],when,.12,.009,'sine');
-   musicNext+=beat;musicStep++;
+   const step=musicStep%32,bar=Math.floor(musicStep/8)%4,progression=musicProgressions[bar],when=musicNext;
+   if(step%8===0)musicPad(progression.pad,when);
+   if(step%8===0||step%8===4)musicBass(progression.bass,when);
+   if(step%2===0)musicPluck(progression.arp[(step/2)%8],when,step%8===0?.038:.027);
+   if(step%8===6)musicPluck(progression.arp[7]*2,when,.012);
+   musicNext+=musicBeat/2;musicStep++;
   }
  }
  async function startFishingMusic(){
   try{
    ac=ac||new(window.AudioContext||window.webkitAudioContext)();
    if(ac.state==='suspended')await ac.resume();
-   if(!musicBus){musicBus=ac.createGain();musicBus.gain.value=.72;musicBus.connect(ac.destination)}
-   if(musicEnabled&&!musicTimer){musicNext=ac.currentTime+.08;musicTimer=setInterval(musicTick,90)}
+   if(!musicBus){
+    musicBus=ac.createGain();musicBus.gain.value=.58;
+    const compressor=ac.createDynamicsCompressor();
+    compressor.threshold.value=-22;compressor.knee.value=18;compressor.ratio.value=3;compressor.attack.value=.012;compressor.release.value=.24;
+    musicBus.connect(compressor);compressor.connect(ac.destination);
+    musicReverb=makeMusicReverb();const wet=ac.createGain();wet.gain.value=.16;musicReverb.connect(wet);wet.connect(compressor);
+   }
+   if(musicEnabled&&!musicTimer){musicNext=ac.currentTime+.08;musicTimer=setInterval(musicTick,80)}
   }catch(e){}
  }
  function setFishingMusic(enabled){
