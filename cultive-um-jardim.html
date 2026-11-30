@@ -378,6 +378,28 @@ body{display:flex;flex-direction:column;color:var(--text);font-family:"Baloo 2",
  #slots .inventory-empty{grid-column:1}
 }
 
+
+/* V13 — Desktop ultrawide: painel do jogo limitado a 50% e centralizado. */
+@media (min-width:1100px){
+ body{align-items:center}
+ #stage,#dock{
+  width:min(50vw,960px);
+  max-width:50vw;
+  flex-shrink:0;
+ }
+ #stage{
+  border-left:1px solid rgba(237,232,207,.22);
+  border-right:1px solid rgba(237,232,207,.22);
+  box-shadow:0 0 0 1px rgba(25,45,33,.08),0 18px 54px rgba(19,39,29,.22);
+ }
+ #dock{
+  border-left:1px solid rgba(72,91,53,.2);
+  border-right:1px solid rgba(72,91,53,.2);
+  border-bottom:1px solid rgba(72,91,53,.2);
+  border-radius:0 0 12px 12px;
+  box-shadow:0 16px 42px rgba(19,39,29,.24);
+ }
+}
 </style>
 <meta name="application-name" content="Cultive um Jardim V15">
 </head>
