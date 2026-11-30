@@ -13,7 +13,7 @@ html,body{margin:0;height:100%}
 body{background:var(--bg);color:var(--fg);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:8px}
 #wrap{position:relative;width:100%;max-width:960px;aspect-ratio:16/10;max-height:calc(100% - 40px);border-radius:16px;overflow:hidden;box-shadow:0 8px 30px rgba(0,30,60,.3);user-select:none;-webkit-user-select:none}
 canvas{width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
-#hud{position:absolute;inset:10px 16px auto;display:flex;justify-content:space-between;color:#fff;font-weight:700;font-size:clamp(14px,2.6vw,24px);text-shadow:0 1px 5px rgba(0,30,60,.8);pointer-events:none}
+#hud{position:absolute;inset:10px 16px auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 10px;color:#fff;font-weight:700;font-size:clamp(13px,2.4vw,22px);text-shadow:0 1px 5px rgba(0,30,60,.8);pointer-events:none}#timer{padding:3px 9px;border-radius:999px;background:rgba(3,24,39,.62);font-variant-numeric:tabular-nums}#timer.is-low{color:#ffd06a;background:rgba(90,24,12,.72)}
 #hud span:nth-child(2){font-weight:500;font-size:.7em;padding-top:.3em}
 #ov{position:absolute;inset:0;background:rgba(4,24,40,.72);color:#fff;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;text-align:center;padding:16px;cursor:pointer}
 #ov h1{margin:0;font-size:clamp(28px,6vw,52px)}
@@ -415,7 +415,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <body>
 <div id="wrap">
 <canvas id="c"></canvas>
-<div id="hud"><span id="sc">R$ 0</span><span id="rec"></span><span id="zone">Superfície</span><span id="tm">0 m</span></div>
+<div id="hud"><span id="sc">R$ 0</span><span id="rec"></span><span id="zone">Superfície</span><span id="tm">0 m</span><span id="timer" role="timer" aria-live="off">01:00</span></div>
 <button id="musicBtn" type="button" aria-pressed="true">♫ Música: ligada</button>
 <button id="sb">Loja (L)</button>
 <div id="touchControls" aria-label="Controles de toque">
@@ -1118,6 +1118,7 @@ function build(ty){
 /* jogo */
 const IDLE=1.1,LINE=[11,18,26,35,44,52],LC=[55,125,245,475,875],HC=[80,190,405,810],BC=[65,165,350,675],HW=['pequenos','médios','grandes','enormes','lendários'],BW=['de vez em quando','com mais frequência','bastante','muito','o tempo todo'],SC=[95,220,430,780],SPEED_MULT=[1,1.25,1.5,1.8,2.15];
 let state='menu',score=0,time=60,best=0,t=0,overT=0,target=-1.9,fish=[],keys={},money=0,bag=[],camOff=0,seen=[],totalCaught=0,missionsDone=0,cameraAtSurface=false,cameraSurfaceBlend=0,joystickAxis=0;
+try{best=Math.max(0,Number(localStorage.getItem('pesca3d-recorde'))||0)}catch(e){}
 const up={line:1,hook:1,bait:1,speed:1};
 try{const s=JSON.parse(localStorage.getItem('pesca3d-save'));if(s){money=Math.max(0,Number(s.m)||0);if(s.u){up.line=Math.max(1,Math.min(6,Number(s.u.line)||1));up.hook=Math.max(1,Math.min(5,Number(s.u.hook)||1));up.bait=Math.max(1,Math.min(5,Number(s.u.bait)||1));up.speed=Math.max(1,Math.min(5,Number(s.u.speed)||1));}bag=Array.isArray(s.b)?s.b.filter(i=>Number.isInteger(i)&&i>=0&&i<TYPES.length):[];seen=Array.isArray(s.seen)?s.seen.filter(i=>Number.isInteger(i)&&i>=0&&i<TYPES.length):[];totalCaught=Math.max(0,Number(s.totalCaught)||0);missionsDone=Math.max(0,Number(s.missionsDone)||0)}}catch(e){}
 function save(){try{localStorage.setItem('pesca3d-save',JSON.stringify({m:money,u:up,b:bag,seen,totalCaught,missionsDone}))}catch(e){}}
@@ -1323,18 +1324,24 @@ function menu(){
 }
 function start(){
  startFishingMusic();
- fish.forEach(drop);fish=[];state='play';cameraAtSurface=false;cameraSurfaceBlend=0;hook.mode='idle';hook.caught=[];hook.y=IDLE;
+ fish.forEach(drop);fish=[];
+ state='play';score=0;time=60;overT=0;target=bs.x;bs.vx=0;bs.ax=0;camFollowX=bs.x;
+ cameraAtSurface=false;cameraSurfaceBlend=0;hook.x=bs.x+1.9;hook.mode='idle';hook.caught=[];hook.y=IDLE;
+ clearHeldControls();
  for(let i=0;i<fishN();i++)spawn(true);
  ov.style.display='none';beep(520,.12);
 }
 function endGame(){
- state='over';overT=0;const rec=score>0&&score>=best&&score>best;
- if(score>best){best=score;try{localStorage.setItem('pesca3d-recorde',best)}catch(e){}}
- show('Tempo esgotado','<b>'+score+' pontos</b><p>'+(rec?'Novo recorde!':'Recorde: '+best)+'</p>','Jogar de novo');beep(330,.3,'triangle');
+ if(state!=='play')return;
+ if(hook.caught.length)surface();
+ state='over';overT=0;hook.mode='idle';
+ const rec=score>best;
+ if(rec){best=score;try{localStorage.setItem('pesca3d-recorde',String(best))}catch(e){}}
+ show('Tempo esgotado','<b>'+score+' pontos</b><p>'+(rec?'Novo recorde!':'Recorde: '+best)+' pontos</p><p>Peixes no cesto: '+bag.length+'</p>','Jogar novamente');beep(330,.3,'triangle');
 }
 function act(){
  if(state==='menu'){start();return}
- if(state==='shop')return;
+ if(state==='shop'||state==='over')return;
  if(hook.mode==='idle'&&time>0){cameraAtSurface=false;hook.mode='down';beep(300,.12,'triangle')}
  else if(hook.mode==='down')hook.mode='up';
 }
@@ -1362,6 +1369,7 @@ ov.addEventListener('click',e=>{
   if(b.dataset.a==='missions'){openMissions();return}
   closeSubOverlay();return;
  }
+ if(state==='over'){if(b)start();return}
  if(state==='menu'&&b){
   if(b.dataset.a==='collection'){openCollection();return}
   if(b.dataset.a==='missions'){openMissions();return}
@@ -1451,8 +1459,18 @@ function surface(){
   hook.caught.forEach(drop);fish=fish.filter(f=>!f.h);hook.caught=[];
  }
 }
+function hookHitsFish(f,hookX,hookY,hookZ=0){
+ const dx=hookX-f.x,dy=hookY-.3-f.cy,dz=hookZ-(Number.isFinite(f.z)?f.z:0);
+ const radiusXY=Math.max(.1,Number(f.ty&&f.ty.r)||.1)+.4;
+ const radiusZ=2.4;
+ return (dx*dx+dy*dy)/(radiusXY*radiusXY)+(dz*dz)/(radiusZ*radiusZ)<1;
+}
 function update(dt){
  t+=dt;
+ if(state==='play'){
+  time=Math.max(0,time-dt);
+  if(time<=0)endGame();
+ }
  if(state==='play'){
   const keyboardAxis=(keys.ArrowRight||keys.KeyD?1:0)-(keys.ArrowLeft||keys.KeyA?1:0);
   const moveAxis=Math.abs(joystickAxis)>.04?joystickAxis:keyboardAxis;
@@ -1462,7 +1480,6 @@ function update(dt){
  target=Math.max(-500,Math.min(500,target));
  const motor=SPEED_MULT[up.speed-1]||1;
  const desiredV=Math.max(-8*motor,Math.min(8*motor,(target-bs.x)*1.45));
- const oldV=bs.vx;
  bs.ax=(desiredV-bs.vx)*(1.65+(.18*(motor-1)));
  bs.vx+=bs.ax*dt;
  if(Math.abs(target-bs.x)<.08&&Math.abs(bs.vx)<.12)bs.vx=0;
@@ -1489,11 +1506,10 @@ function update(dt){
  if(state==='play'&&(hook.mode==='down'||hook.mode==='up')){
   for(const f of fish){
    if(f.h)continue;
-   const dx=hook.x-f.x,dy=hook.y-.3-f.cy,rr=f.ty.r+.4;
-   if(dx*dx+dy*dy<rr*rr){
+   if(hookHitsFish(f,hook.x,hook.y,0)){
     if(f.ty.jelly){zap(f);break}
     if(f.ty.t>up.hook){if(!f.w){f.w=1;floatText(f.x,f.cy+.9,'Pesado demais! Melhore o anzol','#ffd0a0')}continue}
-    if(hook.caught.length<2+up.hook){f.h=true;hook.caught.push(f);f.g.rotation.set(0,0,Math.PI/2);const idx=TYPES.indexOf(f.ty);if(!seen.includes(idx)){seen.push(idx);progressMission('discover')}totalCaught++;progressMission('catch');save();beep(660+hook.caught.length*70,.08,'square',.03)}
+    if(hook.caught.length<2+up.hook){f.h=true;hook.caught.push(f);score+=Math.max(0,Math.round(f.ty.v||0));f.g.rotation.set(0,0,Math.PI/2);const idx=TYPES.indexOf(f.ty);if(!seen.includes(idx)){seen.push(idx);progressMission('discover')}totalCaught++;progressMission('catch');save();beep(660+hook.caught.length*70,.08,'square',.03)}
    }
   }
  }
@@ -1575,7 +1591,7 @@ function render(){
  cam.position.set(camFollowX+Math.sin(t*.25)*(.6*(1-surfaceEase)),underwaterCamY+(surfaceCamY-underwaterCamY)*surfaceEase,18);
  cam.lookAt(LOOK);
  R.render(scene,cam);
- $('sc').textContent='R$ '+money;$('tm').textContent=Math.max(0,Math.round(-hook.y))+' m';$('rec').textContent='Cesto '+bag.length;const depthName=hook.y>-11?'Águas rasas':hook.y>-25?'Recife azul':hook.y>-39?'Mar profundo':'Abismo';
+ $('sc').textContent='R$ '+money;$('tm').textContent=Math.max(0,Math.round(-hook.y))+' m';$('rec').textContent='Cesto '+bag.length+' · '+score+' pts';const timerSeconds=Math.max(0,Math.ceil(time));$('timer').textContent=String(Math.floor(timerSeconds/60)).padStart(2,'0')+':'+String(timerSeconds%60).padStart(2,'0');$('timer').classList.toggle('is-low',timerSeconds<=10);const depthName=hook.y>-11?'Águas rasas':hook.y>-25?'Recife azul':hook.y>-39?'Mar profundo':'Abismo';
   const regionNames=['Costa das Conchas','Recife Colorido','Arquipélago Azul','Cânion das Correntes','Fenda Sombria','Planície Abissal'];
   const region=Math.max(0,Math.min(regionNames.length-1,Math.floor((bs.x+500)/170)));
   $('zone').textContent=regionNames[region]+' · '+depthName;$('sb').disabled=!(state==='play'&&hook.mode==='idle');
