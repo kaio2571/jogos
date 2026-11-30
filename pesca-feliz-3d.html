@@ -32,6 +32,8 @@ canvas{width:100%;height:100%;display:block;touch-action:none;cursor:pointer}
 #ov .r.species-ready{border:1px solid rgba(125,220,255,.28)}
 #ov .species-state{font-size:18px;min-width:28px;text-align:center}
 #ov .r.species-locked .species-state{filter:grayscale(1);opacity:.9}
+#musicBtn{position:absolute;z-index:7;right:14px;top:12px;border:1px solid rgba(255,255,255,.55);border-radius:999px;padding:8px 12px;background:rgba(5,37,59,.68);color:#fff;font:700 clamp(11px,1.8vw,14px) system-ui;backdrop-filter:blur(6px);cursor:pointer;min-height:36px}
+#musicBtn:focus-visible{outline:3px solid #fff;outline-offset:3px}
 #sb{position:absolute;right:14px;bottom:12px;font:inherit;font-weight:700;font-size:clamp(13px,2.2vw,18px);padding:.5em 1.2em;border:0;border-radius:99px;background:#ffd23f;color:#3a2a00;cursor:pointer}
 #pk{position:absolute;inset:0;background:#ff4f9a;opacity:0;pointer-events:none}
 .fl{position:absolute;transform:translate(-50%,-50%);font-weight:800;font-size:clamp(16px,3vw,26px);text-shadow:0 2px 6px rgba(0,30,60,.7);pointer-events:none;white-space:nowrap;animation:up 1.3s ease-out forwards}
@@ -373,6 +375,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:3px}
 <div id="wrap">
 <canvas id="c"></canvas>
 <div id="hud"><span id="sc">R$ 0</span><span id="rec"></span><span id="zone">Superfície</span><span id="tm">0 m</span></div>
+<button id="musicBtn" type="button" aria-pressed="true">♫ Música: ligada</button>
 <button id="sb">Loja (L)</button>
 <div id="touchControls" aria-label="Controles de toque">
   <div id="joystickZone" role="application" aria-label="Joystick: arraste para a esquerda ou direita para mover o barco">
@@ -1081,6 +1084,51 @@ const bs={x:-1.9,vx:0,ax:0},hook={x:0,y:IDLE,mode:'idle',caught:[]};
 let camFollowX=bs.x;
 const $=id=>document.getElementById(id);
 let ac;function beep(f,d=.1,ty='sine',v=.05){try{ac=ac||new(window.AudioContext||window.webkitAudioContext)();const o=ac.createOscillator(),g=ac.createGain();o.type=ty;o.frequency.value=f;g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,ac.currentTime+d);o.connect(g);g.connect(ac.destination);o.start();o.stop(ac.currentTime+d)}catch(e){}}
+ // Trilha original de pesca: tema instrumental suave em pentatônica, sintetizado localmente.
+ let musicEnabled=true,musicTimer=null,musicStep=0,musicNext=0,musicBus=null;
+ const musicMelody=[587.33,0,659.25,783.99,0,659.25,587.33,493.88,523.25,0,587.33,659.25,0,523.25,493.88,440];
+ const musicChords=[[146.83,174.61,220.00],[130.81,164.81,196.00],[110.00,146.83,174.61],[130.81,164.81,196.00]];
+ function musicNote(freq,when,duration,volume,wave='sine'){
+  if(!ac||!musicBus||!freq)return;
+  const osc=ac.createOscillator(),gain=ac.createGain();
+  osc.type=wave;osc.frequency.setValueAtTime(freq,when);
+  gain.gain.setValueAtTime(.0001,when);
+  gain.gain.exponentialRampToValueAtTime(volume,when+.035);
+  gain.gain.exponentialRampToValueAtTime(.0001,when+duration);
+  osc.connect(gain);gain.connect(musicBus);osc.start(when);osc.stop(when+duration+.03);
+ }
+ function musicTick(){
+  if(!musicEnabled||!ac||ac.state!=='running')return;
+  const beat=.48,lookAhead=.12;
+  while(musicNext<ac.currentTime+lookAhead){
+   const step=musicStep%16,when=musicNext,melody=musicMelody[step];
+   if(melody)musicNote(melody,when,.34,.026,'triangle');
+   if(step%4===0){
+    const chord=musicChords[Math.floor(musicStep/16)%musicChords.length];
+    chord.forEach(n=>musicNote(n/2,when,.95,.012,'sine'));
+    musicNote(chord[0]/2,when,.62,.025,'sine');
+   }
+   if(step%2===1&&step%4!==3)musicNote([293.66,329.63,392,349.23][Math.floor(step/4)],when,.12,.009,'sine');
+   musicNext+=beat;musicStep++;
+  }
+ }
+ async function startFishingMusic(){
+  try{
+   ac=ac||new(window.AudioContext||window.webkitAudioContext)();
+   if(ac.state==='suspended')await ac.resume();
+   if(!musicBus){musicBus=ac.createGain();musicBus.gain.value=.72;musicBus.connect(ac.destination)}
+   if(musicEnabled&&!musicTimer){musicNext=ac.currentTime+.08;musicTimer=setInterval(musicTick,90)}
+  }catch(e){}
+ }
+ function setFishingMusic(enabled){
+  musicEnabled=!!enabled;
+  const button=$('musicBtn');
+  if(button){button.textContent=musicEnabled?'♫ Música: ligada':'♫ Música: desligada';button.setAttribute('aria-pressed',String(musicEnabled))}
+  if(musicEnabled)startFishingMusic();
+  else if(musicTimer){clearInterval(musicTimer);musicTimer=null}
+ }
+ $('musicBtn').addEventListener('click',e=>{e.stopPropagation();setFishingMusic(!musicEnabled)});
+
 
 const missionDefs=[
  {name:'Primeira pescaria',desc:'Capture 5 peixes',goal:5,reward:65,kind:'catch'},
@@ -1181,6 +1229,7 @@ function drop(f){
 function show(h,body,btn){ov.innerHTML='<h1>'+h+'</h1>'+body+'<button>'+btn+'</button>';ov.style.display='flex'}
 function menu(){show('Pesca Feliz 3D',`<p>Explore as profundezas, descubra ${TYPES.length} espécies, explore 6 regiões, complete missões e aprimore seu equipamento.</p><p>A linha alcança águas mais profundas; o anzol suporta peixes maiores; a isca melhora a chance de encontrar espécies raras. Melhorias exigem mais planejamento, e a venda dos peixes rende um pouco menos.</p><p>Evite águas-vivas: o choque faz os peixes escaparem. Venda seu cesto na loja para financiar melhorias.</p><p>Descobertas: ${seen.length}/${TYPES.length} · Peixes capturados: ${totalCaught}</p><button data-a="missions">Missões</button> <button data-a="collection">Enciclopédia</button>`,'Jogar')}
 function start(){
+ startFishingMusic();
  fish.forEach(drop);fish=[];state='play';cameraAtSurface=false;cameraSurfaceBlend=0;hook.mode='idle';hook.caught=[];hook.y=IDLE;
  for(let i=0;i<fishN();i++)spawn(true);
  ov.style.display='none';beep(520,.12);
