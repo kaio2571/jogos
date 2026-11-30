@@ -15,7 +15,7 @@ box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:en
 html,body{height:100%;margin:0;background:var(--sky)}
 body{display:flex;flex-direction:column;color:var(--text);font-family:"Baloo 2",system-ui,-apple-system,"Segoe UI",sans-serif;overflow:hidden;user-select:none;-webkit-user-select:none}
 #stage{flex:1;min-height:0;min-width:0;position:relative;overflow:hidden}
-#cv{display:block;width:100%;height:100%;cursor:pointer;touch-action:pan-y;outline:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
+#cv{display:block;width:100%;height:100%;cursor:pointer;touch-action:none;overscroll-behavior:contain;outline:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #cv:focus,#cv:focus-visible{outline:none}
 #stage{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
 #camera-controls{position:absolute;z-index:3;right:12px;bottom:12px;display:flex;gap:6px;pointer-events:auto}
@@ -1134,10 +1134,7 @@ function tap(i,x,y){
  if(!ripe(p)){toast(CROPS[p.c].n+': faltam '+Math.ceil((CROPS[p.c].t-p.p)/WEA[wi].sp)+' s');return}
  harvest(i,x,y);ui();save()}
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
-cv.addEventListener('pointerup',e=>{if(cameraState.moved||e.pointerId!==cameraState.pointerId&&cameraState.pointerId!==null)return;const b=cv.getBoundingClientRect();
- ndc.set((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1);ray.setFromCamera(ndc,cam);
- const h=ray.intersectObjects(plotM,true)[0];if(!h)return;
- let o=h.object;while(o&&!('pi' in o.userData))o=o.parent;if(o)tap(o.userData.pi,e.clientX,e.clientY)});
+// A interação de canteiros é processada no encerramento do gesto capturado.
 
 $('#hv').onclick=()=>{let n=0;S.plots.forEach((p,i)=>{if(ripe(p)){const[x,y]=scr(plotM[i]);harvest(i,x,y);n++}});if(n)toast('Colheita concluída: '+n+(n>1?' plantas':' planta'));ui();if(n)save()};
 $('#sl').onclick=()=>{const t=S.basket.reduce((a,b)=>a+val(b),0),n=S.basket.length;if(!n)return;S.money+=t;S.basket=[];beep(880,.15,1320);toast('Venda concluída: '+fmt(t)+' moedas');ui();save()};
@@ -1239,10 +1236,47 @@ const cameraButtons=$('#camera-controls');
 cameraButtons.addEventListener('click',e=>{const b=e.target.closest('button[data-camera]');if(!b)return;const a=b.dataset.camera;
  if(a==='left')cameraState.yaw-=.18;else if(a==='right')cameraState.yaw+=.18;else if(a==='zoom-in')cameraState.distance=Math.max(11,cameraState.distance-2);else if(a==='zoom-out')cameraState.distance=Math.min(32,cameraState.distance+2);else if(a==='reset'){cameraState.yaw=Math.PI/4;cameraState.pitch=.72;cameraState.distance=Math.max(17,16.5/cam.aspect)}
 });
-cv.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;cameraState.dragging=true;cameraState.moved=false;cameraState.lastX=e.clientX;cameraState.lastY=e.clientY;cameraState.pointerId=e.pointerId;cv.setPointerCapture?.(e.pointerId)});
-cv.addEventListener('pointermove',e=>{if(!cameraState.dragging||cameraState.pointerId!==e.pointerId)return;const dx=e.clientX-cameraState.lastX,dy=e.clientY-cameraState.lastY;if(Math.abs(dx)+Math.abs(dy)>3)cameraState.moved=true;if(cameraState.moved){cameraState.yaw-=dx*.008;cameraState.pitch=Math.max(.28,Math.min(1.25,cameraState.pitch+dy*.006))}cameraState.lastX=e.clientX;cameraState.lastY=e.clientY});
-function endCameraDrag(e){if(cameraState.pointerId!==e.pointerId)return;cameraState.dragging=false;cameraState.pointerId=null}
-cv.addEventListener('pointerup',endCameraDrag);cv.addEventListener('pointercancel',endCameraDrag);
+// Captura explícita do ponteiro: o arraste continua mesmo fora do canvas.
+const DRAG_THRESHOLD=3;
+function resetPointerGesture(){cameraState.dragging=false;cameraState.moved=false;cameraState.pointerId=null}
+cv.addEventListener('pointerdown',e=>{
+ if(e.isPrimary===false||(e.button!==undefined&&e.button!==0))return;
+ e.preventDefault();
+ if(cameraState.pointerId!==null)resetPointerGesture();
+ cameraState.dragging=true;cameraState.moved=false;
+ cameraState.lastX=e.clientX;cameraState.lastY=e.clientY;cameraState.pointerId=e.pointerId;
+ try{cv.setPointerCapture(e.pointerId)}catch(_){/* encerramento alternativo via eventos globais */}
+},{passive:false});
+cv.addEventListener('pointermove',e=>{
+ if(!cameraState.dragging||cameraState.pointerId!==e.pointerId)return;
+ e.preventDefault();
+ const samples=typeof e.getCoalescedEvents==='function'?e.getCoalescedEvents():[e];
+ for(const sample of samples){
+  const dx=sample.clientX-cameraState.lastX,dy=sample.clientY-cameraState.lastY;
+  if(Math.abs(dx)+Math.abs(dy)>DRAG_THRESHOLD)cameraState.moved=true;
+  if(cameraState.moved){cameraState.yaw-=dx*.008;cameraState.pitch=Math.max(.28,Math.min(1.25,cameraState.pitch+dy*.006))}
+  cameraState.lastX=sample.clientX;cameraState.lastY=sample.clientY;
+ }
+},{passive:false});
+function finishPointerGesture(e){
+ if(cameraState.pointerId===null||e.pointerId!==cameraState.pointerId)return;
+ const wasDrag=cameraState.moved;
+ if(e.type==='pointerup'&&!wasDrag){
+  const b=cv.getBoundingClientRect();
+  if(b.width&&b.height){
+   ndc.set((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1);
+   ray.setFromCamera(ndc,cam);
+   const hit=ray.intersectObjects(plotM,true)[0];
+   if(hit){let o=hit.object;while(o&&!('pi' in o.userData))o=o.parent;if(o)tap(o.userData.pi,e.clientX,e.clientY)}
+  }
+ }
+ resetPointerGesture();
+}
+cv.addEventListener('pointerup',finishPointerGesture);
+cv.addEventListener('pointercancel',finishPointerGesture);
+cv.addEventListener('lostpointercapture',e=>{if(cameraState.pointerId===e.pointerId)resetPointerGesture()});
+window.addEventListener('blur',resetPointerGesture);
+document.addEventListener('visibilitychange',()=>{if(document.hidden)resetPointerGesture()});
 function updateHud(dt){
  clock.uiAccumulator+=dt;if(clock.uiAccumulator<.5)return;clock.uiAccumulator=0;
  $('#wea').textContent=wi?(wi===1?'🌧️ ':'✨ ')+WEA[wi].n+' '+Math.ceil(wLeft)+' s':'☀️ Céu limpo';
