@@ -1329,6 +1329,8 @@ function start(){
  cameraAtSurface=false;cameraSurfaceBlend=0;hook.x=bs.x+1.9;hook.mode='idle';hook.caught=[];hook.y=IDLE;
  clearHeldControls();
  for(let i=0;i<fishN();i++)spawn(true);
+ // Remove a classe que força display:flex!important na tela inicial.
+ ov.classList.remove('menu-screen');
  ov.style.display='none';beep(520,.12);
 }
 function endGame(){
