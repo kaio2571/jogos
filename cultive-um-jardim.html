@@ -608,27 +608,70 @@ theme();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',the
 
 const gnd=new THREE.Mesh(new THREE.PlaneGeometry(80,80),mGnd);gnd.rotation.x=-Math.PI/2;scene.add(gnd);
 const bg=new THREE.BoxGeometry(1,1,1);
-function bar(w,h,d,x,y,z){const m=new THREE.Mesh(bg,mWood);m.scale.set(w,h,d);m.position.set(x,y,z);scene.add(m)}
-for(let i=-3;i<=3;i++){const p=i*2;for(const s of[-6.4,6.4]){bar(.2,1,.2,p,.5,s);bar(.2,1,.2,s,.5,p)}}
-for(const s of[-6.4,6.4])for(const y of[.35,.75]){bar(13,.1,.1,0,y,s);bar(.1,.1,13,s,y,0)}
+const fenceLight=L(0xc99a68),fenceCap=L(0xe1b982),fenceGrain=L(0x8c623f);
+function bar(w,h,d,x,y,z,material=mWood){const m=new THREE.Mesh(bg,material);m.scale.set(w,h,d);m.position.set(x,y,z);scene.add(m);return m}
+function fencePost(x,z){
+ bar(.23,1.04,.23,x,.52,z);
+ bar(.29,.12,.29,x,1.04,z,fenceLight);
+ const cap=new THREE.Mesh(new THREE.ConeGeometry(.19,.16,4),fenceCap);cap.position.set(x,1.18,z);cap.rotation.y=Math.PI/4;scene.add(cap);
+ bar(.035,.58,.025,x-.055,.52,z-.119,fenceGrain);
+}
+for(let i=-3;i<=3;i++){const p=i*2;for(const s of[-6.4,6.4]){fencePost(p,s);fencePost(s,p)}}
+for(const s of[-6.4,6.4])for(const y of[.35,.75]){
+ bar(13,.12,.13,0,y,s,fenceLight);bar(.13,.12,13,s,y,0,fenceLight);
+ bar(13,.035,.025,0,y+.025,s-.071,fenceGrain);bar(.025,.035,13,s-.071,y+.025,0,fenceGrain);
+}
 
 /* ---------- Ambiente externo: árvores perimetrais e céu com nuvens ---------- */
 const treeTrunkMat=new THREE.MeshLambertMaterial({color:0x795039});
-const treeLeafMats=[0x477b43,0x568b4a,0x6a9b55].map(color=>new THREE.MeshLambertMaterial({color}));
+const treeBarkMat=new THREE.MeshLambertMaterial({color:0x986b4d});
+const treeLeafMats=[0x477b43,0x568b4a,0x6a9b55,0x7ba45f].map(color=>new THREE.MeshLambertMaterial({color}));
 const cloudMat=new THREE.MeshLambertMaterial({color:0xffffff});
-const trunkGeo=new THREE.CylinderGeometry(.16,.24,1.7,7);
-const crownGeo=new THREE.SphereGeometry(1,9,7);
-const crownConeGeo=new THREE.ConeGeometry(1,1.55,8);
+const trunkGeo=new THREE.CylinderGeometry(.15,.27,1.85,12,4);
+const crownGeo=new THREE.SphereGeometry(1,18,14);
+const crownConeGeo=new THREE.ConeGeometry(1,1.55,12,3);
 const scenery=new THREE.Group();scene.add(scenery);
+const branchGeo=new THREE.CylinderGeometry(.045,.085,.82,7);
+const barkGeo=new THREE.CylinderGeometry(.018,.028,1.1,5);
+const rootGeo=new THREE.ConeGeometry(.13,.62,7);
+const crownShadowMat=new THREE.MeshLambertMaterial({color:0x3f7040});
 function makeTree(x,z,scale,seed){
  const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);
- const trunk=new THREE.Mesh(trunkGeo,treeTrunkMat);trunk.position.y=.85;g.add(trunk);
  const rng=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
- const crownCount=3+Math.floor(rng()*3);
+ const trunk=new THREE.Mesh(trunkGeo,treeTrunkMat);trunk.position.y=.92;g.add(trunk);
+ // Raízes aparentes e variação de casca quebram a aparência cilíndrica.
+ for(let k=0;k<5;k++){
+  const a=k*Math.PI*2/5+rng()*.25;
+  const root=new THREE.Mesh(rootGeo,treeBarkMat);root.position.set(Math.cos(a)*.19,.16,Math.sin(a)*.19);
+  root.rotation.z=-Math.cos(a)*.48;root.rotation.x=Math.sin(a)*.48;g.add(root);
+ }
+ for(let k=0;k<5;k++){
+  const a=k*Math.PI*2/5+rng()*.2;
+  const bark=new THREE.Mesh(barkGeo,treeBarkMat);bark.position.set(Math.cos(a)*.135,.88,Math.sin(a)*.135);
+  bark.rotation.z=(rng()-.5)*.08;g.add(bark);
+ }
+ // Galhos curvos em níveis diferentes, parcialmente escondidos pela copa.
+ for(let k=0;k<4;k++){
+  const a=k*Math.PI*.5+rng()*.3,branch=new THREE.Mesh(branchGeo,treeTrunkMat);
+  branch.position.set(Math.cos(a)*.38,1.45+k*.18,Math.sin(a)*.38);
+  branch.rotation.z=Math.cos(a)*.95;branch.rotation.x=-Math.sin(a)*.95;g.add(branch);
+ }
+ const crownCount=5+Math.floor(rng()*3);
  for(let j=0;j<crownCount;j++){
-  const crown=new THREE.Mesh(j===0?crownConeGeo:crownGeo,treeLeafMats[Math.floor(rng()*treeLeafMats.length)]);
-  crown.position.set((rng()-.5)*.72,1.75+rng()*1.25,(rng()-.5)*.72);
-  const size=.72+rng()*.42;crown.scale.set(size,j===0?1.12:size*.86,size);g.add(crown);
+  const mat=treeLeafMats[Math.floor(rng()*treeLeafMats.length)];
+  const crown=new THREE.Mesh(j===0?crownConeGeo:crownGeo,mat);
+  const ring=j===0?0:((j-1)%4);
+  crown.position.set(j===0?(rng()-.5)*.2:Math.cos(ring*Math.PI/2)*(.42+rng()*.18),
+   j===0?2.65:2.05+rng()*.72,
+   j===0?(rng()-.5)*.2:Math.sin(ring*Math.PI/2)*(.42+rng()*.18));
+  const size=j===0?.78:.68+rng()*.3;
+  crown.scale.set(size,j===0?1.18:size*(.82+rng()*.16),size*.94);g.add(crown);
+ }
+ // Folhagem de preenchimento: pequenos volumes com cores alternadas e sombras suaves.
+ for(let j=0;j<4;j++){
+  const puff=new THREE.Mesh(crownGeo,treeLeafMats[(j+1)%treeLeafMats.length]);
+  const a=j*Math.PI/2+.5;puff.position.set(Math.cos(a)*.48,2.35+(j%2)*.18,Math.sin(a)*.48);
+  puff.scale.set(.43,.48,.43);g.add(puff);
  }
  scenery.add(g);
 }
@@ -640,7 +683,7 @@ treePositions.forEach(([x,z],i)=>makeTree(x,z,.9+(i%4)*.09,73+i*19));
 const horizonMatFar=new THREE.MeshLambertMaterial({color:0x91ad91});
 const horizonMatMid=new THREE.MeshLambertMaterial({color:0x789b7b});
 const horizonMatNear=new THREE.MeshLambertMaterial({color:0x668a6d});
-const horizonGeo=new THREE.SphereGeometry(1,14,9);
+const horizonGeo=new THREE.SphereGeometry(1,28,18);
 const horizon=new THREE.Group();scenery.add(horizon);
 function addHorizonHill(angle,radius,width,height,depth,material,seed){
  const hill=new THREE.Mesh(horizonGeo,material);
@@ -658,19 +701,25 @@ for(let i=0;i<18;i++){
  addHorizonHill(a,24.5+(i%2)*.8,5.2+(i%3)*.55,1.55+(i%4)*.2,3.8,horizonMatMid,i+2);
 }
 // Silhuetas de árvores menores na distância dão escala e profundidade ao horizonte.
-const distantTreeLeafMats=[0x527d59,0x5f8961,0x6d9569].map(color=>new THREE.MeshLambertMaterial({color}));
+const distantTreeLeafMats=[0x527d59,0x5f8961,0x6d9569,0x7a9c70].map(color=>new THREE.MeshLambertMaterial({color}));
 const distantTrunkMat=new THREE.MeshLambertMaterial({color:0x80644d});
-const distantTrunkGeo=new THREE.CylinderGeometry(.10,.15,1.15,6);
-const distantCrownGeo=new THREE.SphereGeometry(1,8,6);
+const distantTrunkGeo=new THREE.CylinderGeometry(.10,.17,1.25,9,2);
+const distantCrownGeo=new THREE.SphereGeometry(1,16,12);
+const distantBranchGeo=new THREE.CylinderGeometry(.025,.055,.48,6);
 function addDistantTree(angle,radius,scale,variant){
- const g=new THREE.Group();
- g.position.set(Math.cos(angle)*radius,-.15,Math.sin(angle)*radius);
- g.scale.setScalar(scale);
- const trunk=new THREE.Mesh(distantTrunkGeo,distantTrunkMat);trunk.position.y=.56;g.add(trunk);
- const crown=new THREE.Mesh(distantCrownGeo,distantTreeLeafMats[variant%3]);
- crown.position.set(0,1.38,0);crown.scale.set(.78,1.0,.72);g.add(crown);
- const side=new THREE.Mesh(distantCrownGeo,distantTreeLeafMats[(variant+1)%3]);
- side.position.set(.38,1.18,.12);side.scale.set(.55,.68,.55);g.add(side);
+ const g=new THREE.Group();g.position.set(Math.cos(angle)*radius,-.15,Math.sin(angle)*radius);g.scale.setScalar(scale);
+ const trunk=new THREE.Mesh(distantTrunkGeo,distantTrunkMat);trunk.position.y=.62;g.add(trunk);
+ for(let k=0;k<3;k++){
+  const branch=new THREE.Mesh(distantBranchGeo,distantTrunkMat),a=k*Math.PI*2/3;
+  branch.position.set(Math.cos(a)*.22,.95,Math.sin(a)*.22);
+  branch.rotation.z=Math.cos(a)*.8;branch.rotation.x=-Math.sin(a)*.8;g.add(branch);
+ }
+ for(let k=0;k<5;k++){
+  const a=k*Math.PI*2/5;
+  const crown=new THREE.Mesh(distantCrownGeo,distantTreeLeafMats[(variant+k)%4]);
+  crown.position.set(Math.cos(a)*.27,1.34+(k%2)*.18,Math.sin(a)*.27);
+  crown.scale.set(.52,.68,.5);g.add(crown);
+ }
  scenery.add(g);
 }
 for(let i=0;i<30;i++){
@@ -678,22 +727,35 @@ for(let i=0;i<30;i++){
  addDistantTree(a,19.5+(i%4)*1.25,.55+(i%3)*.09,i);
 }
 // Pequenos arbustos conectam o jardim ao relevo, evitando uma faixa vazia entre as árvores.
-const shrubMat=[0x668e5e,0x789c68,0x87a875].map(color=>new THREE.MeshLambertMaterial({color}));
-const shrubGeo=new THREE.SphereGeometry(1,8,6);
+const shrubMat=[0x668e5e,0x789c68,0x87a875,0x98b77c].map(color=>new THREE.MeshLambertMaterial({color}));
+const shrubGeo=new THREE.SphereGeometry(1,14,10);
+const grassMat=[0x72945e,0x83a66a,0x9ab879].map(color=>new THREE.MeshLambertMaterial({color}));
+const grassBladeGeo=new THREE.ConeGeometry(.09,.48,5);
 for(let i=0;i<34;i++){
- const a=i/34*Math.PI*2;
- const g=new THREE.Group();
+ const a=i/34*Math.PI*2,g=new THREE.Group();
  g.position.set(Math.cos(a)*(14.5+(i%3)*.55),-.03,Math.sin(a)*(14.5+(i%3)*.55));
- const bush=new THREE.Mesh(shrubGeo,shrubMat[i%3]);
- bush.scale.set(.65+(i%3)*.12,.42+(i%2)*.08,.58+(i%4)*.06);
- bush.position.y=.22;g.add(bush);scenery.add(g);
+ for(let k=0;k<4;k++){
+  const angle=k*Math.PI*.5, bush=new THREE.Mesh(shrubGeo,shrubMat[(i+k)%shrubMat.length]);
+  bush.position.set(Math.cos(angle)*.28,.18+(k%2)*.07,Math.sin(angle)*.25);
+  bush.scale.set(.48+(k%2)*.08,.34+(k%3)*.04,.45);g.add(bush);
+ }
+ for(let k=0;k<3;k++){
+  const blade=new THREE.Mesh(grassBladeGeo,grassMat[(i+k)%grassMat.length]);
+  blade.position.set((k-1)*.16,.27,(k%2)*.12);blade.rotation.z=(k-1)*.22;g.add(blade);
+ }
+ scenery.add(g);
 }
 
 const clouds=[];
 function makeCloud(x,y,z,s,drift){
  const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(s);
- for(const [px,py,pz,r] of [[0,0,0,1.05],[-.9,-.12,.04,.72],[.82,-.08,-.03,.78],[-.38,.34,0,.78],[.42,.36,.02,.72]]){
-  const puff=new THREE.Mesh(crownGeo,cloudMat);puff.position.set(px,py,pz);puff.scale.set(r*.95,r*.62,r*.58);g.add(puff);
+ const puffs=[
+  [0,0,0,1.08],[-.92,-.12,.04,.76],[.86,-.08,-.03,.82],[-.42,.34,0,.78],[.42,.38,.02,.76],
+  [-1.28,-.2,-.02,.48],[1.22,-.18,.03,.5],[0,.48,-.02,.54]
+ ];
+ for(const [px,py,pz,r] of puffs){
+  const puff=new THREE.Mesh(crownGeo,cloudMat);puff.position.set(px,py,pz);
+  puff.scale.set(r*.98,r*.62,r*.68);g.add(puff);
  }
  scenery.add(g);clouds.push({group:g,drift});
 }
