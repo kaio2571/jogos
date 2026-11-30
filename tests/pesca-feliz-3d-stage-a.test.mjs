@@ -47,7 +47,7 @@ test('fish capture collision includes the Z axis', () => {
 
 
 test('starting from the main menu removes its forced-visible CSS class', () => {
-  const start = html.match(/function start\\(\\)\\{[\\s\\S]*?\\n\\}/)?.[0] ?? '';
-  assert.match(start, /ov\\.classList\\.remove\\('menu-screen'\\)/);
-  assert.match(start, /ov\\.style\\.display='none'/);
+  const start = html.match(/function start\(\)\{[\s\S]*?\n\}/)?.[0] ?? '';
+  assert.match(start, /ov\.classList\.remove\('menu-screen'\)/);
+  assert.match(start, /ov\.style\.display='none'/);
 });
