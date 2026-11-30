@@ -39,7 +39,7 @@ test('fish capture collision includes the Z axis', () => {
   const source = html.match(/function hookHitsFish\([\s\S]*?\n\}/)?.[0];
   assert.ok(source, 'hookHitsFish helper must exist');
   const hookHitsFish = new Function(`${source}; return hookHitsFish;`)();
-  const fish = { x: 0, cy: 0, z: 0, ty: { r: 0.5 } };
+  const fish = { x: 0, cy: -0.3, z: 0, ty: { r: 0.5 } };
   assert.equal(hookHitsFish(fish, 0, 0, 0), true);
   assert.equal(hookHitsFish({ ...fish, z: 2.3 }, 0, 0, 0), true);
   assert.equal(hookHitsFish({ ...fish, z: 2.5 }, 0, 0, 0), false);
