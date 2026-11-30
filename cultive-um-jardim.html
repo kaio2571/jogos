@@ -18,6 +18,10 @@ body{display:flex;flex-direction:column;color:var(--text);font-family:"Baloo 2",
 #cv{display:block;width:100%;height:100%;cursor:pointer;touch-action:pan-y;outline:none;user-select:none;-webkit-user-select:none;-webkit-tap-highlight-color:transparent}
 #cv:focus,#cv:focus-visible{outline:none}
 #stage{-webkit-tap-highlight-color:transparent;user-select:none;-webkit-user-select:none}
+#camera-controls{position:absolute;z-index:3;right:12px;bottom:12px;display:flex;gap:6px;pointer-events:auto}
+#camera-controls button{width:38px;height:38px;border:1px solid rgba(255,255,255,.65);border-radius:12px;background:rgba(24,48,32,.78);color:#fff;font:700 21px/1 system-ui;cursor:pointer;touch-action:manipulation;backdrop-filter:blur(6px)}
+#camera-controls button:active{transform:scale(.94)}
+#camera-controls button:focus-visible{outline:2px solid #fff;outline-offset:2px}
 #hud{position:absolute;top: max(10px,env(safe-area-inset-top));left:12px;right:12px;display:flex;justify-content:space-between;gap:8px;pointer-events:none}
 #hud>div{background:rgba(17,39,27,.84);color:#f4f8e9;border:1px solid rgba(230,244,210,.24);border-radius:14px;padding:6px 13px;font-weight:800;font-size:14px;box-shadow:0 5px 18px rgba(10,30,15,.2);backdrop-filter:blur(10px);-webkit-backdrop-filter:blur(10px)}
 #wea{ text-align:center }
@@ -378,6 +382,7 @@ body{display:flex;flex-direction:column;color:var(--text);font-family:"Baloo 2",
 <body>
 <div id="stage">
   <canvas id="cv"></canvas>
+  <div id="camera-controls" aria-label="Controles da câmera"><button type="button" data-camera="left" aria-label="Girar câmera para a esquerda">↶</button><button type="button" data-camera="right" aria-label="Girar câmera para a direita">↷</button><button type="button" data-camera="zoom-in" aria-label="Aproximar câmera">＋</button><button type="button" data-camera="zoom-out" aria-label="Afastar câmera">－</button><button type="button" data-camera="reset" aria-label="Centralizar câmera">⌂</button></div>
   <div id="hud" aria-live="polite"><div id="mon" title="Moedas disponíveis">● 25</div><div id="wea">☀️ Céu limpo</div><div id="bas">🧺 Cesta 0</div></div>
   <div id="toast"></div>
   <div id="shop" hidden><div class="card"><h2 class="market-header"><span>🌿 Mercado & expansão</span><button id="cl" class="market-close" type="button" aria-label="Fechar loja" title="Fechar loja">×</button></h2><div id="rows"></div><p id="rt"></p><p>Invista em sementes, acompanhe seu saldo e amplie sua propriedade para cultivar ainda mais.</p></div></div>
@@ -391,9 +396,9 @@ const $=s=>document.querySelector(s);
 if(typeof THREE==='undefined'){document.body.innerHTML='<main style="padding:2rem;font:16px system-ui;color:#263b32"><h1>Não foi possível iniciar o jardim</h1><p>A biblioteca Three.js não foi carregada. Verifique a conexão ou disponibilize <code>vendor/three.min.js</code> localmente.</p></main>';throw new Error('Three.js indisponível');}
 const CROPS=[
  {n:'Cenoura',cost:10,t:10,v:20,avgKg:.18,col:0xf28c28,k:'cone',cnt:3,sz:1,max:8},
- {n:'Morango',cost:60,t:20,v:90,avgKg:.12,col:0xe5383b,k:'sph',cnt:4,sz:.18,max:5},
- {n:'Mirtilo',cost:300,t:35,v:480,avgKg:.10,col:0x3d5afe,k:'sph',cnt:6,sz:.14,max:3},
- {n:'Tomate',cost:900,t:50,v:1500,avgKg:.32,col:0xff3b30,k:'sph',cnt:3,sz:.27,max:2},
+ {n:'Morango',cost:60,t:20,v:90,avgKg:.12,col:0xe5383b,k:'sph',cnt:4,sz:.18,max:5,regrow:true},
+ {n:'Mirtilo',cost:300,t:35,v:480,avgKg:.10,col:0x3d5afe,k:'sph',cnt:6,sz:.14,max:3,regrow:true},
+ {n:'Tomate',cost:900,t:50,v:1500,avgKg:.32,col:0xff3b30,k:'sph',cnt:3,sz:.27,max:2,regrow:true},
  {n:'Abóbora',cost:3500,t:80,v:6500,avgKg:3.2,col:0xff7a00,k:'pump',cnt:1,sz:.55,max:1,initialStock:1},
  {n:'Alface',cost:180,t:30,v:280,avgKg:.35,col:0x70a83b,k:'lettuce',cnt:1,sz:.38,max:4,initialStock:3},
  {n:'Girassol',cost:650,t:65,v:950,avgKg:.18,col:0xffc928,k:'sunflower',cnt:1,sz:.28,max:2,initialStock:1},
@@ -1116,7 +1121,10 @@ function scr(o){o.getWorldPosition(v3);v3.y+=1;v3.project(cam);const b=cv.getBou
 const ripe=p=>p&&p.p>=CROPS[p.c].t;
 function harvest(i,x,y){const p=S.plots[i],C=CROPS[p.c];
  const item={c:p.c,m:p.m,size:p.size||1,weightKg:p.weightKg||C.avgKg};
- S.basket.push(item);S.plots[i]=null;refresh(i);
+ S.basket.push(item);
+ // Plantas frutíferas produzem novas safras; culturas de colheita integral liberam o canteiro.
+ if(C.regrow){p.p=0;p.m=null;p.weightKg=weightFor(p.c,p.size||1)}else S.plots[i]=null;
+ refresh(i);
  floaty(x,y,C.n+' · '+weightLabel(item.weightKg)+' · '+fmt(val(item))+' moedas'+(p.m?' · '+p.m:''));beep(660,.1,990)}
 function tap(i,x,y){
  if(rk[i]>=S.unlocked){toast('Terreno bloqueado. Compre mais terrenos na loja.');return}
@@ -1126,7 +1134,7 @@ function tap(i,x,y){
  if(!ripe(p)){toast(CROPS[p.c].n+': faltam '+Math.ceil((CROPS[p.c].t-p.p)/WEA[wi].sp)+' s');return}
  harvest(i,x,y);ui();save()}
 const ray=new THREE.Raycaster(),ndc=new THREE.Vector2();
-cv.addEventListener('pointerdown',e=>{const b=cv.getBoundingClientRect();
+cv.addEventListener('pointerup',e=>{if(cameraState.moved||e.pointerId!==cameraState.pointerId&&cameraState.pointerId!==null)return;const b=cv.getBoundingClientRect();
  ndc.set((e.clientX-b.left)/b.width*2-1,-((e.clientY-b.top)/b.height)*2+1);ray.setFromCamera(ndc,cam);
  const h=ray.intersectObjects(plotM,true)[0];if(!h)return;
  let o=h.object;while(o&&!('pi' in o.userData))o=o.parent;if(o)tap(o.userData.pi,e.clientX,e.clientY)});
@@ -1221,10 +1229,20 @@ function renderEnvironment(vd){
  for(let i=0;i<DN;i++){let y=dp[i*3+1]-velocity*vd;if(y<0)y+=12;dp[i*3+1]=y}
  dg.attributes.position.needsUpdate=true;
 }
+const cameraState={yaw:Math.PI/4,pitch:.72,distance:Math.max(17,16.5/cam.aspect),dragging:false,moved:false,lastX:0,lastY:0,pointerId:null};
 function renderCamera(){
- const D=Math.max(17,16.5/cam.aspect);
- cam.position.set(Math.sin(clock.elapsed*.2)*1.2,D*.8,D*.6);cam.lookAt(0,0,0);scene.fog.near=D+10;scene.fog.far=D+45;
+ const D=cameraState.distance, horizontal=Math.cos(cameraState.pitch)*D;
+ cam.position.set(Math.sin(cameraState.yaw)*horizontal,Math.sin(cameraState.pitch)*D,Math.cos(cameraState.yaw)*horizontal);
+ cam.lookAt(0,0,0);scene.fog.near=D+10;scene.fog.far=D+45;
 }
+const cameraButtons=$('#camera-controls');
+cameraButtons.addEventListener('click',e=>{const b=e.target.closest('button[data-camera]');if(!b)return;const a=b.dataset.camera;
+ if(a==='left')cameraState.yaw-=.18;else if(a==='right')cameraState.yaw+=.18;else if(a==='zoom-in')cameraState.distance=Math.max(11,cameraState.distance-2);else if(a==='zoom-out')cameraState.distance=Math.min(32,cameraState.distance+2);else if(a==='reset'){cameraState.yaw=Math.PI/4;cameraState.pitch=.72;cameraState.distance=Math.max(17,16.5/cam.aspect)}
+});
+cv.addEventListener('pointerdown',e=>{if(e.button!==undefined&&e.button!==0)return;cameraState.dragging=true;cameraState.moved=false;cameraState.lastX=e.clientX;cameraState.lastY=e.clientY;cameraState.pointerId=e.pointerId;cv.setPointerCapture?.(e.pointerId)});
+cv.addEventListener('pointermove',e=>{if(!cameraState.dragging||cameraState.pointerId!==e.pointerId)return;const dx=e.clientX-cameraState.lastX,dy=e.clientY-cameraState.lastY;if(Math.abs(dx)+Math.abs(dy)>3)cameraState.moved=true;if(cameraState.moved){cameraState.yaw-=dx*.008;cameraState.pitch=Math.max(.28,Math.min(1.25,cameraState.pitch+dy*.006))}cameraState.lastX=e.clientX;cameraState.lastY=e.clientY});
+function endCameraDrag(e){if(cameraState.pointerId!==e.pointerId)return;cameraState.dragging=false;cameraState.pointerId=null}
+cv.addEventListener('pointerup',endCameraDrag);cv.addEventListener('pointercancel',endCameraDrag);
 function updateHud(dt){
  clock.uiAccumulator+=dt;if(clock.uiAccumulator<.5)return;clock.uiAccumulator=0;
  $('#wea').textContent=wi?(wi===1?'🌧️ ':'✨ ')+WEA[wi].n+' '+Math.ceil(wLeft)+' s':'☀️ Céu limpo';
