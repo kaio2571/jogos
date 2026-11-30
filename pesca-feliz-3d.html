@@ -1461,8 +1461,9 @@ function surface(){
 }
 function hookHitsFish(f,hookX,hookY,hookZ=0){
  const dx=hookX-f.x,dy=hookY-.3-f.cy,dz=hookZ-(Number.isFinite(f.z)?f.z:0);
- const rr=Math.max(.1,Number(f.ty&&f.ty.r)||.1)+.4;
- return dx*dx+dy*dy+dz*dz<rr*rr;
+ const radiusXY=Math.max(.1,Number(f.ty&&f.ty.r)||.1)+.4;
+ const radiusZ=2.4;
+ return (dx*dx+dy*dy)/(radiusXY*radiusXY)+(dz*dz)/(radiusZ*radiusZ)<1;
 }
 function update(dt){
  t+=dt;
