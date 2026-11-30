@@ -41,6 +41,6 @@ test('fish capture collision includes the Z axis', () => {
   const hookHitsFish = new Function(`${source}; return hookHitsFish;`)();
   const fish = { x: 0, cy: 0, z: 0, ty: { r: 0.5 } };
   assert.equal(hookHitsFish(fish, 0, 0, 0), true);
-  assert.equal(hookHitsFish({ ...fish, z: 3 }, 0, 0, 0), false);
-  assert.equal(hookHitsFish({ ...fish, z: 0.7 }, 0, 0, 0), true);
+  assert.equal(hookHitsFish({ ...fish, z: 2.3 }, 0, 0, 0), true);
+  assert.equal(hookHitsFish({ ...fish, z: 2.5 }, 0, 0, 0), false);
 });
