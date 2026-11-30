@@ -410,6 +410,22 @@ const CROPS=[
  {n:'Berinjela',cost:780,t:68,v:1250,avgKg:.48,col:0x713b91,k:'eggplant',cnt:2,sz:.34,max:2,regrow:true,initialStock:1},
  {n:'Pimentão',cost:560,t:58,v:920,avgKg:.30,col:0xd83b32,k:'pepper',cnt:3,sz:.28,max:3,regrow:true,initialStock:1}
 ];
+// Progressão econômica controlada das sementes.
+// Ordem: menor valor-base de colheita para maior, mantendo a cenoura como cultura inicial.
+// A curva acelera por etapas (10%, 18%, 25%, 30%); culturas de safra acrescentam 5 p.p.
+// O teto de 75% do valor-base da colheita preserva margem positiva e evita bloqueios econômicos.
+const PRICE_GROWTH_STAGES=[.10,.10,.10,.18,.18,.18,.25,.25,.25,.30,.30];
+const PRICE_PROGRESSION_ORDER=[...CROPS].sort((a,b)=>a.v-b.v||a.cost-b.cost);
+PRICE_PROGRESSION_ORDER.forEach((crop,index)=>{
+ if(index===0)return;
+ const previous=PRICE_PROGRESSION_ORDER[index-1];
+ const stageRate=PRICE_GROWTH_STAGES[index-1]??.30;
+ const harvestBonus=previous.regrow?.05:0;
+ const projected=Math.ceil(previous.cost*(1+stageRate+harvestBonus));
+ const affordabilityCap=Math.floor(crop.v*.75);
+ crop.cost=Math.min(Math.max(crop.cost,projected),affordabilityCap);
+});
+
 // Crescimento balanceado pelo valor-base de venda: maior recompensa exige mais tempo.
 // A raiz quadrada mantém a progressão perceptível sem criar ciclos excessivamente longos.
 const BASE_GROWTH_SECONDS=10,BASE_CROP_VALUE=20;
