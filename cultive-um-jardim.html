@@ -399,6 +399,10 @@ const CROPS=[
  {n:'Girassol',cost:650,t:65,v:950,avgKg:.18,col:0xffc928,k:'sunflower',cnt:1,sz:.28,max:2,initialStock:1},
  {n:'Melancia',cost:1800,t:100,v:4200,avgKg:4.5,col:0x26934a,k:'watermelon',cnt:1,sz:.62,max:1,initialStock:1}
 ];
+// Crescimento balanceado pelo valor-base de venda: maior recompensa exige mais tempo.
+// A raiz quadrada mantém a progressão perceptível sem criar ciclos excessivamente longos.
+const BASE_GROWTH_SECONDS=10,BASE_CROP_VALUE=20;
+CROPS.forEach(c=>{c.t=Math.round(BASE_GROWTH_SECONDS*Math.sqrt(c.v/BASE_CROP_VALUE))});
 const MUT={Molhado:{x:2,em:0x2e7dff},Dourado:{x:5,em:0xffc400}};
 const WEA=[{n:'Céu limpo',sp:1},{n:'Chuva',sp:1.5,mut:'Molhado',rate:.07,tint:0x7f8fa3},{n:'Tempo dourado',sp:1.2,mut:'Dourado',rate:.03,tint:0xffd86b}];
 const fmt=n=>Math.floor(n).toLocaleString('pt-BR');
