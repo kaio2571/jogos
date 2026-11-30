@@ -865,7 +865,7 @@ const MP_PROTOCOL_VERSION=3;
 function mpSnapshot(){
  const aliveCount=mpPlayers.reduce((n,p)=>n+(p.alive?1:0),0);
  const winner=aliveCount===1?mpPlayers.findIndex(p=>p.alive):-1;
- return {kind:'snapshot',protocolVersion:MP_PROTOCOL_VERSION,worldSeed,seq:mpSnapshotSeq+1,simTick:mpSimTick,state,dist,speed,biome:activeBiomeIndex,winner,
+ return {kind:'snapshot',protocolVersion:MP_PROTOCOL_VERSION,worldSeed,seq:mpSnapshotSeq+1,simTick:mpSimTick,state,
   players:mpPlayers.map(p=>({lane:p.lane,x:p.x,y:p.y,slide:p.slide,alive:p.alive,coins:p.coins}))};
 }
 function sendMpSnapshot(force=false){
@@ -878,9 +878,17 @@ function sendMpSnapshot(force=false){
 function applyMpSnapshot(m){
  if(netRole!=='guest'||!m||m.protocolVersion!==MP_PROTOCOL_VERSION||
     !Number.isSafeInteger(m.worldSeed)||m.worldSeed<=0||m.worldSeed>0xffffffff||
-    !Number.isSafeInteger(m.simTick)||m.simTick<0||
-    !Array.isArray(m.players)||m.players.length!==2||
-    !Number.isFinite(m.dist)||!Number.isFinite(m.speed))return;
+    !Number.isSafeInteger(m.seq)||m.seq<1||
+    !Number.isSafeInteger(m.simTick)||m.simTick<0||m.simTick>18000||
+    !['run','paused','over'].includes(m.state)||
+    !Array.isArray(m.players)||m.players.length!==2)return;
+ const validPlayers=m.players.every(p=>p&&typeof p.alive==='boolean'&&
+  Number.isInteger(p.lane)&&p.lane>=0&&p.lane<=2&&
+  Number.isFinite(p.x)&&Math.abs(p.x)<=LW+.8&&
+  Number.isFinite(p.y)&&p.y>=0&&p.y<=2.5&&
+  Number.isFinite(p.slide)&&p.slide>=0&&p.slide<=1&&
+  Number.isSafeInteger(p.coins)&&p.coins>=0);
+ if(!validPlayers)return;
  if(mpPlayers&&m.worldSeed!==worldSeed){
   if(!mpSeedMismatchShown){mpSeedMismatchShown=true;mpStatus('A seed do mundo mudou. Reconecte para sincronizar a pista.');}
   return;
@@ -890,24 +898,23 @@ function applyMpSnapshot(m){
   setWorldSeed(m.worldSeed);reset();
   mpPlayers=m.players.map(p=>({...p,vy:0}));
   mpLocalWorldTick=0;mpSimTime=0;state='run';
-  const replayTicks=Math.min(m.simTick,18000);
-  for(let i=0;i<replayTicks;i++)guestWorldStep(HOST_STEP);
-  if(replayTicks!==m.simTick){mpStatus('A sincronização inicial excedeu o limite de segurança. Reconecte.');return;}
+  /* O anfitrião inicia a sala no tick zero; replay limita-se à latência de abertura. */
+  for(let i=0;i<m.simTick;i++)guestWorldStep(HOST_STEP);
   rivalDino.visible=true;rivalShadow.visible=true;mDinoSkin.color.set(0x2587ff);
  }
  mpLastSnapshotSeq=m.seq;mpHostTick=m.simTick;mpHostTickAt=performance.now();mpLastSnapshotAt=mpHostTickAt;
  for(let i=0;i<2;i++){
   const source=m.players[i],target=mpPlayers[i];
-  if(!source||!target||typeof source.alive!=='boolean')return;
-  target.alive=source.alive;target.coins=Number.isFinite(source.coins)?source.coins:target.coins;
+  target.alive=source.alive;target.coins=source.coins;
+  /* O convidado conserva a própria simulação local; recebe a pose do anfitrião. */
   if(i===0){target.lane=source.lane;target.x=source.x;target.y=source.y;target.slide=source.slide;}
  }
- speed=m.speed;
- if(m.biome!==activeBiomeIndex&&Number.isInteger(m.biome)&&m.biome>=0&&m.biome<biomes.length)setBiome(m.biome,false);
  const local=mpPlayers[1];
  if(local.coins>mpGuestCoins){const earned=local.coins-mpGuestCoins;bankCoins+=earned;saveBank();mpGuestCoins=local.coins;}
  if(m.state==='over'){
-  finishMultiplayer(m.winner,m.winner===localPlayerIndex()?'Você venceu! O rival foi eliminado.':m.winner===-1?'Os dois dinossauros foram eliminados! Empate.':'Você foi eliminado. O rival sobreviveu.',false);return;
+  const aliveCount=mpPlayers.reduce((n,p)=>n+(p.alive?1:0),0);
+  const winner=aliveCount===1?mpPlayers.findIndex(p=>p.alive):-1;
+  finishMultiplayer(winner,winner===localPlayerIndex()?'Você venceu! O rival foi eliminado.':winner===-1?'Os dois dinossauros foram eliminados! Empate.':'Você foi eliminado. O rival sobreviveu.',false);return;
  }
  if(m.state==='paused'){
   if(state!=='paused')show('Partida pausada','O anfitrião pausou a corrida. Aguarde a retomada.','Aguardando');
