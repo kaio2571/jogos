@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.30.78",
+  "version": "2026.11.30.79",
   "updatedAt": "2026-11-30",
-  "reason": "fix-pesca-feliz-menu-overlay-hidden-on-start"
+  "reason": "infinite-fishing-session-and-consolidated-interface"
 }
