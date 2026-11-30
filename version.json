@@ -1,5 +1,5 @@
 {
-  "version": "2026.11.30.77",
+  "version": "2026.11.30.78",
   "updatedAt": "2026-11-30",
-  "reason": "stage-a-gameplay-timer-scoring-restart-and-3d-collision"
+  "reason": "fix-pesca-feliz-menu-overlay-hidden-on-start"
 }
