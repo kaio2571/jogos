@@ -863,8 +863,6 @@ setInterval(()=>{if(netRole==='guest')sendMpPresence();},50);
 
 const MP_PROTOCOL_VERSION=3;
 function mpSnapshot(){
- const aliveCount=mpPlayers.reduce((n,p)=>n+(p.alive?1:0),0);
- const winner=aliveCount===1?mpPlayers.findIndex(p=>p.alive):-1;
  return {kind:'snapshot',protocolVersion:MP_PROTOCOL_VERSION,worldSeed,seq:mpSnapshotSeq+1,simTick:mpSimTick,state,
   players:mpPlayers.map(p=>({lane:p.lane,x:p.x,y:p.y,slide:p.slide,alive:p.alive,coins:p.coins}))};
 }
