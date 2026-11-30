@@ -277,6 +277,124 @@ body{min-height:100%;min-height:100dvh}
   #ov .card > #menu-actions{gap:6px}
 }
 
+
+/* ===== Layout responsivo das telas de menu, loja e pausa ===== */
+#ov{
+ box-sizing:border-box;
+ padding-block:max(12px,env(safe-area-inset-top)) max(12px,env(safe-area-inset-bottom));
+ padding-inline:max(12px,env(safe-area-inset-left)) max(12px,env(safe-area-inset-right));
+ overflow-x:hidden;
+ overflow-y:auto;
+ overscroll-behavior:contain;
+}
+#ov > .card{
+ box-sizing:border-box;
+ display:flex;
+ flex-direction:column;
+ align-items:stretch;
+ width:min(100%,440px);
+ min-width:0;
+ max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+ min-height:0;
+ overflow-x:hidden;
+ overflow-y:auto;
+ overscroll-behavior:contain;
+}
+#ov > .card > *{flex-shrink:0;min-width:0}
+#ov .card.menu-mode,#ov .card.multiplayer-mode,#ov .card.status-mode{
+ height:auto;
+}
+#ov .card.shop-mode{
+ width:min(100%,760px);
+ height:min(760px,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px));
+ max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px);
+ min-height:min(320px,calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 24px));
+ overflow:hidden;
+}
+#ov .card.shop-mode .card-mark,
+#ov .card.shop-mode h2,
+#ov .card.shop-mode #op{flex:0 0 auto}
+#ov .card.shop-mode #op{
+ width:100%;
+ max-width:560px;
+ align-self:center;
+ margin-bottom:10px;
+}
+#ov .card.shop-mode #shop-panel:not([hidden]){
+ display:grid;
+ flex:1 1 0;
+ min-height:0;
+ max-height:none;
+ grid-template-columns:repeat(2,minmax(0,1fr));
+ align-content:start;
+ gap:12px;
+ width:100%;
+ overflow-x:hidden;
+ overflow-y:auto;
+ overscroll-behavior:contain;
+ -webkit-overflow-scrolling:touch;
+ scrollbar-gutter:stable;
+ padding:3px 4px 10px;
+}
+#ov .card.shop-mode #menu-back{
+ flex:0 0 auto;
+ width:100%;
+ margin-top:10px;
+}
+#ov .card.shop-mode .hint{display:none!important}
+#ov .card.status-mode #menu-actions,
+#ov .card.status-mode #mp-panel,
+#ov .card.status-mode #shop-panel,
+#ov .card.status-mode .hint{display:none!important}
+#ov .card.status-mode #go{flex:0 0 auto;width:100%;min-height:46px}
+#menu-actions[hidden],#mp-panel[hidden],#shop-panel[hidden],
+#menu-back[hidden],#go[hidden],#mp-host-panel[hidden],
+#mp-join-panel[hidden],#mp-start-actions[hidden]{display:none!important}
+#menu-actions{width:100%;grid-template-columns:minmax(0,1fr)}
+#menu-actions button{width:100%;min-width:0;white-space:normal;overflow-wrap:anywhere}
+#mp-panel,#mp-host-panel,#mp-join-panel{min-width:0}
+#mp-status{overflow-wrap:anywhere}
+#shop-panel .skin-row{min-width:0}
+#shop-panel .skin-content{min-width:0;overflow-wrap:anywhere}
+#shop-panel .skin-price{overflow-wrap:anywhere}
+#menu-back{white-space:normal}
+@media(max-width:600px){
+ #ov > .card{width:min(100%,440px);padding:clamp(16px,4vw,22px)}
+ #ov .card.shop-mode{width:100%;padding:clamp(13px,3.5vw,18px)}
+ #ov .card.shop-mode #shop-panel:not([hidden]){grid-template-columns:minmax(0,1fr);gap:9px}
+ #shop-panel .skin-row{grid-template-columns:48px minmax(0,1fr);min-height:0;padding:10px}
+ #shop-panel .skin-preview{width:46px;height:54px;font-size:29px}
+ #shop-panel .skin-action{grid-column:1/-1}
+ .shop-top{align-items:flex-start;flex-wrap:wrap}
+ .shop-balance{font-size:11px}
+ .shop-caption{max-width:46%;font-size:9px}
+}
+@media(orientation:landscape) and (max-height:520px){
+ #ov{align-items:flex-start}
+ #ov > .card{width:min(100%,620px);max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);padding:10px 16px}
+ #ov .card.shop-mode{
+  width:min(100%,780px);
+  height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  max-height:calc(100dvh - env(safe-area-inset-top) - env(safe-area-inset-bottom) - 16px);
+  padding:10px 14px;
+ }
+ #ov .card.shop-mode .card-mark{margin-bottom:6px}
+ #ov .card.shop-mode h2{margin-bottom:6px}
+ #ov .card.shop-mode #op{font-size:11px;margin-bottom:6px}
+ #ov .card.shop-mode #shop-panel:not([hidden]){grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ #shop-panel .skin-row{min-height:0;padding:7px;grid-template-columns:42px minmax(0,1fr);gap:7px}
+ #shop-panel .skin-preview{width:40px;height:44px;font-size:25px}
+ #shop-panel .skin-action{min-height:34px;padding:6px 8px}
+ #ov .card.status-mode{width:min(100%,440px);align-self:center}
+}
+@media(max-width:360px){
+ #ov{padding-inline:8px}
+ #ov > .card{padding:14px}
+ #ov .card.shop-mode{padding:11px}
+ #shop-panel .skin-name{font-size:11px}
+ #shop-panel .skin-price{font-size:9px}
+ #menu-actions{gap:7px}
+}
 </style>
 </head>
 <body>
@@ -732,19 +850,26 @@ function renderShop(){
  });
 }
 function openShop(){
- const card=$('#ov .card');card.classList.add('shop-mode');
+ const card=$('#ov .card');
+ card.classList.remove('menu-mode','multiplayer-mode','status-mode');
+ card.classList.add('shop-mode');
  $('#ot').textContent='LOJINHA DE SKINS';$('#op').textContent='Personalize seu dinossauro. Desbloqueie novos visuais com as moedas das corridas.';
- $('#go').hidden=true;$('#menu-actions').hidden=true;$('#shop-panel').hidden=false;$('#menu-back').hidden=false;
+ $('#go').hidden=true;$('#menu-actions').hidden=true;$('#mp-panel').hidden=true;$('#shop-panel').hidden=false;$('#menu-back').hidden=false;
  $('#menu-back').textContent='← VOLTAR AO MENU';
  renderShop();$('#ov').hidden=false;
 }
 function showMenu(){
- $('#ov .card').classList.remove('shop-mode');
+ const card=$('#ov .card');
+ card.classList.remove('shop-mode','multiplayer-mode','status-mode');
+ card.classList.add('menu-mode');
  $('#ot').textContent='DINO RUSH 3D';$('#op').textContent='Sua coleção: '+bankCoins+' moedas. Corra, colete moedas e desbloqueie novas skins!';
  $('#go').textContent='JOGAR';$('#go').hidden=false;$('#menu-actions').hidden=false;$('#mp-panel').hidden=true;$('#shop-panel').hidden=true;$('#menu-back').hidden=true;$('#menu-back').textContent='VOLTAR AO MENU';$('#ov').hidden=false;
 }
 function showMultiplayerMenu(){
- $('#ov .card').classList.remove('shop-mode');$('#ot').textContent='CORRIDA MULTIPLAYER';$('#op').textContent='Dois dinossauros na mesma pista. Sobreviva por mais tempo que seu rival.';$('#go').hidden=true;$('#menu-actions').hidden=true;$('#shop-panel').hidden=true;$('#mp-panel').hidden=false;$('#menu-back').hidden=true;$('#ov').hidden=false;
+ const card=$('#ov .card');
+ card.classList.remove('menu-mode','shop-mode','status-mode');
+ card.classList.add('multiplayer-mode');
+ $('#ot').textContent='CORRIDA MULTIPLAYER';$('#op').textContent='Dois dinossauros na mesma pista. Sobreviva por mais tempo que seu rival.';$('#go').hidden=true;$('#menu-actions').hidden=true;$('#shop-panel').hidden=true;$('#mp-panel').hidden=false;$('#menu-back').hidden=true;$('#ov').hidden=false;
  $('#mp-start-actions').hidden=false;$('#mp-host-panel').hidden=true;$('#mp-join-panel').hidden=true;$('#mp-input').value='';$('#mp-status').textContent='Crie uma sala ou entre com o PIN de três números.';
 }
 function mpStatus(s){$('#mp-status').textContent=s;}
@@ -949,6 +1074,11 @@ $('#menu-back').addEventListener('click',()=>{if(netRole)leaveMultiplayer();});
 function reset(){for(let i=obs.length-1;i>=0;i--)removeObstacleAt(i);coins.forEach(c=>scene.remove(c));coins.length=0;
  dist=0;nCoins=0;speed=14;laneI=1;px=0;py=0;vy=0;slideT=0;wantSlide=false;safe=1;sinceRow=0;gap=26;dino.rotation.set(0,0,0);rivalDino.visible=false;rivalShadow.visible=false;netObsSeq=0;netCoinSeq=0;setBiome(0,false)}
 function show(t,p,b){
+ const card=$('#ov .card');
+ card.classList.remove('menu-mode','shop-mode','multiplayer-mode');
+ card.classList.add('status-mode');
+ $('#menu-actions').hidden=true;$('#mp-panel').hidden=true;$('#shop-panel').hidden=true;
+ $('#go').hidden=false;$('#menu-back').hidden=true;
  $('#ot').textContent=t;$('#op').textContent=p;$('#go').textContent=b;$('#ov').hidden=false;
 }
 function start(){
