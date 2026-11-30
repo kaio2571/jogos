@@ -516,6 +516,79 @@ body{min-height:100%;min-height:100dvh}
  #ov > .card.shop-mode #shop-panel .skin-action{min-height:38px;padding:6px}
  #ov > .card.shop-mode #menu-back{min-height:38px;margin-top:5px;padding:7px}
 }
+
+
+/* Mobile shop v2: scroll the complete dialog, not a nested skin viewport.
+   This keeps the heading, every skin and the return action in one flow. */
+@media (max-width:700px), (pointer:coarse){
+ #ov{
+  align-items:flex-start;
+  justify-content:center;
+  overflow-x:hidden;
+  overflow-y:auto;
+  -webkit-overflow-scrolling:touch;
+  overscroll-behavior:contain;
+  padding:max(10px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(10px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left));
+ }
+ #ov > .card.shop-mode{
+  display:flex;
+  flex:0 0 auto;
+  width:100%;
+  max-width:480px;
+  height:auto;
+  min-height:0;
+  max-height:none;
+  margin:auto 0;
+  overflow:visible;
+  padding:14px 12px;
+ }
+ #ov > .card.shop-mode .card-mark,
+ #ov > .card.shop-mode h2,
+ #ov > .card.shop-mode #op{flex:0 0 auto}
+ #ov > .card.shop-mode #shop-panel:not([hidden]){
+  display:grid;
+  flex:0 0 auto;
+  width:100%;
+  height:auto;
+  min-height:0;
+  max-height:none;
+  grid-template-columns:minmax(0,1fr);
+  grid-auto-rows:max-content;
+  align-content:start;
+  gap:9px;
+  margin:5px 0 0;
+  padding:2px 2px 4px;
+  overflow:visible;
+ }
+ #ov > .card.shop-mode #shop-panel .shop-top{
+  position:static;
+  grid-column:1/-1;
+  margin:0;
+ }
+ #ov > .card.shop-mode #shop-panel .skin-row{
+  min-height:0;
+  grid-template-columns:44px minmax(0,1fr);
+  gap:8px;
+  padding:9px;
+ }
+ #ov > .card.shop-mode #shop-panel .skin-preview{width:42px;height:46px;font-size:25px}
+ #ov > .card.shop-mode #shop-panel .skin-action{min-height:44px}
+ #ov > .card.shop-mode #menu-back{
+  flex:0 0 auto;
+  width:100%;
+  min-height:44px;
+  margin:9px 0 0;
+ }
+}
+@media (max-width:380px){
+ #ov > .card.shop-mode{padding:12px 10px}
+ #ov > .card.shop-mode .card-mark{margin-bottom:8px}
+ #ov > .card.shop-mode h2{font-size:clamp(14px,5vw,18px);margin-bottom:7px}
+ #ov > .card.shop-mode #op{font-size:11px;line-height:1.4;margin-bottom:8px}
+ #ov > .card.shop-mode #shop-panel .skin-row{grid-template-columns:40px minmax(0,1fr);gap:7px;padding:8px}
+ #ov > .card.shop-mode #shop-panel .skin-preview{width:38px;height:42px;font-size:23px}
+}
+
 </style>
 </head>
 <body>
