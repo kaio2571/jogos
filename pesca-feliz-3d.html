@@ -784,13 +784,82 @@ function build(ty){
   });
   ell(r*.78,r*.12,0,r*.32,r*.24,r*.27,0x4a9b70);eye(r*.88,r*.2,r*.22,.7);eye(r*.88,r*.2,-r*.22,.7);
  }else if(ty.horse){
-  // Cavalo-marinho vertical, focinho tubular, crista e cauda preênsil.
-  const spine=mesh(new THREE.CylinderGeometry(r*.19,r*.19,r*.82,12),fishMat(c),-r*.02,r*.18,0);spine.rotation.z=-.12;ell(-r*.02,r*.59,0,r*.19,r*.19,r*.19,c);ell(-r*.02,-r*.23,0,r*.19,r*.19,r*.19,c);
-  ell(r*.02,r*.68,0,r*.29,r*.3,r*.25,c);
-  const snout=mesh(new THREE.CylinderGeometry(r*.055,r*.09,r*.42,10),fishMat(c),r*.34,r*.7,0);snout.rotation.z=-Math.PI/2;
-  for(let i=0;i<5;i++){const q=fin([[-.18,.2],[.02,.52],[.2,.25]],0xe5a64d,r*.08);q.position.set(-r*.12,r*(.35+i*.1),0);q.scale.set(.65,.55,1)}
-  const tailPts=[];for(let i=0;i<=18;i++){const a=i/18*Math.PI*1.7;tailPts.push([-r*.1-Math.sin(a)*r*.22,-r*.25-i/18*r*.68,Math.cos(a)*r*.12])}
-  tube(tailPts,r*.075,0xe5a64d);eye(r*.18,r*.72,r*.22,.8);
+  // Cavalo-marinho anatômico estilizado: ventre arredondado, pescoço em S e cauda preênsil.
+  const gold=fishMat(0xf0b94c,0x49300b,{shine:92});
+  const light=fishMat(0xffdf83,0x4b3510,{shine:100});
+  const dark=fishMat(0xb8792e,0x241305);
+  const bellyMat=fishMat(0xf7d98a,0x33210a);
+  const smoothTube=(pts,rad,material,segments=24)=>{
+   const curve=new THREE.CatmullRomCurve3(pts.map(p=>new THREE.Vector3(...p)));
+   return mesh(new THREE.TubeGeometry(curve,segments,rad,9,false),material);
+  };
+  // Barriga e tórax com volumes sobrepostos para evitar a aparência de haste fina.
+  const belly=ell(-r*.08,-r*.08,0,r*.34,r*.48,r*.29,0xe9ad3c,0x33200a);
+  belly.rotation.z=-.12;
+  ell(-r*.02,r*.23,0,r*.27,r*.32,r*.25,0xf4c75c,0x49300b);
+  // Pescoço arqueado que sobe e avança até a cabeça.
+  smoothTube([
+   [-r*.02,r*.30,0],[-r*.02,r*.58,0],[r*.12,r*.82,0],
+   [r*.27,r*.98,0],[r*.39,r*1.02,0]
+  ],r*.145,gold,28);
+  ell(r*.36,r*.91,0,r*.22,r*.24,r*.19,0xf2c45a,0x49300b);
+  // Cabeça com focinho comprido e tubular, claramente separado do pescoço.
+  const skull=ell(r*.43,r*1.12,0,r*.29,r*.29,r*.24,0xf6d36b,0x49300b);
+  skull.rotation.z=-.18;
+  const snout=smoothTube([
+   [r*.55,r*1.08,0],[r*.76,r*1.04,0],[r*.98,r*1.02,0],[r*1.08,r*1.03,0]
+  ],r*.075,light,18);
+  ell(r*1.04,r*1.03,0,r*.09,r*.075,r*.085,0xe5aa3a,0x49300b);
+  // Olhos laterais, pupilas e pequena crista óssea.
+  ell(r*.48,r*1.16,r*.205,r*.095,r*.095,r*.045,0xfff2cb);
+  ell(r*.50,r*1.16,r*.244,r*.048,r*.055,r*.025,0x24303a);
+  ell(r*.51,r*1.18,r*.263,r*.016,r*.019,r*.012,0xffffff);
+  ell(r*.48,r*1.16,-r*.205,r*.095,r*.095,r*.045,0xfff2cb);
+  ell(r*.50,r*1.16,-r*.244,r*.048,r*.055,r*.025,0x24303a);
+  ell(r*.51,r*1.18,-r*.263,r*.016,r*.019,r*.012,0xffffff);
+  // Coroa de pequenas placas no topo da cabeça e ao longo do dorso.
+  for(let i=0;i<4;i++){
+   const q=ell(r*(.25-i*.045),r*(1.34+i*.035),0,r*.075,r*.10,r*.10,0xe5ad43);
+   q.rotation.z=-.2;
+  }
+  for(let i=0;i<5;i++){
+   const y=r*(.52-i*.19),x=-r*(.22+Math.sin(i*.55)*.035);
+   const plate=ell(x,y,r*.205,r*.085,r*.105,r*.045,0xc98c35);
+   plate.rotation.z=-.25;
+  }
+  // Nadadeira dorsal em leque na parte traseira; pivô animado suavemente no render.
+  const dorsalG=new THREE.Group();dorsalG.position.set(-r*.31,r*.16,0);g.add(dorsalG);
+  const dorsalShape=new THREE.Shape();
+  dorsalShape.moveTo(0,0);dorsalShape.quadraticCurveTo(-r*.22,r*.12,-r*.20,r*.39);
+  dorsalShape.quadraticCurveTo(-r*.02,r*.32,r*.10,r*.13);dorsalShape.closePath();
+  const dorsal=new THREE.Mesh(new THREE.ShapeGeometry(dorsalShape,12),fishMat(0xffd46b,0x3d2607));
+  dorsal.position.z=-r*.025;dorsalG.add(dorsal);
+  for(let i=0;i<4;i++){
+   const y=r*(.08+i*.055);
+   smoothTube([[-r*.02,y,0],[-r*(.08+i*.025),y+r*.09,r*.015]],r*.012,light,8).parent===g;
+  }
+  // Nadadeiras peitorais pequenas, translúcidas e laterais.
+  const pectoralG=new THREE.Group();pectoralG.position.set(r*.03,r*.48,0);g.add(pectoralG);
+  const pectoral=mesh(new THREE.ShapeGeometry((()=>{const sh=new THREE.Shape();sh.moveTo(0,0);sh.quadraticCurveTo(r*.23,r*.08,r*.25,r*.30);sh.quadraticCurveTo(r*.02,r*.25,-r*.06,r*.08);sh.closePath();return sh})()),fishMat(0xffd77a,0x33200a,{transparent:true,opacity:.92}),0,0,r*.22,pectoralG);
+  // Cauda longa que desce e se enrola em espiral, com ponta arredondada.
+  const tailPts=[];
+  for(let i=0;i<=26;i++){
+   const u=i/26,a=u*Math.PI*1.85;
+   const radius=r*(.20*(1-u)+.035);
+   tailPts.push([-r*.10+Math.cos(a)*radius,-r*.43-u*r*.64,Math.sin(a)*radius]);
+  }
+  const tail=smoothTube(tailPts,r*.075,dark,34);
+  ell(tailPts[26][0],tailPts[26][1],tailPts[26][2],r*.085,r*.085,r*.085,0xe4a63e);
+  // Anéis ósseos ao redor do tronco e da cauda, discretos para leitura em escala pequena.
+  for(let i=0;i<4;i++){
+   const y=-r*(.05+i*.17);
+   const ring=mesh(new THREE.TorusGeometry(r*(.245-i*.012),r*.018,5,18),light, -r*.07,y,0);
+   ring.rotation.x=Math.PI/2;
+   ring.scale.set(1,.82,1);
+  }
+  g.userData.pv=pectoralG;
+  g.userData.horseDorsal=dorsalG;
+  g.userData.horseTail=tail;
  }else if(ty.octo||ty.squid){
   const squid=!!ty.squid;
   if(squid){
@@ -1323,6 +1392,7 @@ function render(){
   if(!f.h)f.g.rotation.y=f.dir>0?0:Math.PI;
   const u=f.g.userData;
   if(u.pv)u.pv.rotation.y=Math.sin(t*9+f.ph)*.5;
+  if(u.horseDorsal)u.horseDorsal.rotation.y=Math.sin(t*7+f.ph)*.16;
   if(u.ten)u.ten.forEach((n,i)=>n.rotation.z=Math.sin(t*3+i)*.3);
  }
  weeds.forEach(w=>w.rotation.z=Math.sin(t*1.4+w.userData.ph)*.18);
