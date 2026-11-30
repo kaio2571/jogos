@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="theme-color" content="#78966f">
 <meta name="description" content="Cultive, colha e expanda seu jardim.">
-<title>Cultive um Jardim — V15.8 Modelos botânicos reconstruídos</title>
+<title>Cultive um Jardim — V15.11 Sistemas consolidados</title>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;700;800&display=swap">
 <style>
 :root{--sky:#bfe3ff;--ground:#7cc66b;--panel:rgba(255,255,255,.9);--text:#23361f;--muted:#5b6f55;--accent:#2f9e44;--line:rgba(35,54,31,.22);--coin:#a86d00;--lum:1;
@@ -484,7 +484,7 @@ body{min-width:0;min-height:0;overflow:hidden}
  #dock{padding-left:5px;padding-right:5px;gap:4px}
  #dock>.btn{font-size:9px}
 }
-#ambienceBtn{border:1px solid rgba(226,211,164,.38);border-radius:12px;background:rgba(31,67,54,.94);color:#f5edcf;padding:8px 12px;font:600 12px system-ui;cursor:pointer;white-space:nowrap}#ambienceBtn[aria-pressed="true"]{background:rgba(92,126,76,.97)}#ambienceBtn:disabled{opacity:.7;cursor:wait}@media(max-width:760px){#ambienceBtn{font-size:10px;padding:6px 8px}}</style>
+#ambienceBtn{pointer-events:auto;position:relative;z-index:2;border:1px solid rgba(226,211,164,.38);border-radius:12px;background:rgba(31,67,54,.94);color:#f5edcf;padding:8px 12px;font:600 12px system-ui;cursor:pointer;white-space:nowrap}#ambienceBtn[aria-pressed="true"]{background:rgba(92,126,76,.97)}#ambienceBtn:disabled{opacity:.7;cursor:wait}@media(max-width:760px){#ambienceBtn{font-size:10px;padding:6px 8px}}</style>
 <meta name="application-name" content="Cultive um Jardim V15">
 </head>
 <body>
@@ -537,7 +537,7 @@ PRICE_PROGRESSION_ORDER.forEach((crop,index)=>{
 const BASE_GROWTH_SECONDS=10,BASE_CROP_VALUE=20;
 CROPS.forEach(c=>{c.t=Math.round(BASE_GROWTH_SECONDS*Math.sqrt(c.v/BASE_CROP_VALUE))});
 const MUT={Molhado:{x:2,em:0x2e7dff},Dourado:{x:5,em:0xffc400}};
-const WEA=[{n:'Céu limpo',sp:1},{n:'Chuva',sp:1.5,mut:'Molhado',rate:.07,tint:0x7f8fa3},{n:'Tempo dourado',sp:1.2,mut:'Dourado',rate:.03,tint:0xffd86b}];
+const WEA=[{n:'Céu limpo',sp:1},{n:'Chuva',sp:1.5,mut:'Molhado',mutationChance:.07,mutationWindow:25,tint:0x7f8fa3},{n:'Tempo dourado',sp:1.2,mut:'Dourado',mutationChance:.03,mutationWindow:25,tint:0xffd86b}];
 const fmt=n=>Math.floor(n).toLocaleString('pt-BR');
 const rand=n=>Math.floor(Math.random()*(n+1));
 const randBetween=(min,max)=>min+Math.random()*(max-min);
@@ -647,7 +647,7 @@ const Simulation={
   for(let i=0;i<GameConfig.PLOT_COUNT;i++){
    const p=S.plots[i];if(!p)continue;
    const C=CROPS[p.c];p.p=Math.min(C.t,p.p+dt*W.sp);
-   if(W.mut&&!p.m&&Math.random()<W.rate*dt){p.m=W.mut;refresh(i);StateStore.save(S)}
+   if(W.mut&&!p.m){const stepChance=1-Math.pow(1-W.mutationChance,dt/Math.max(1,W.mutationWindow));if(Math.random()<stepChance){p.m=W.mut;refresh(i);StateStore.save(S)}}
    const g=plotM[i].userData.g,progress=Math.min(1,p.p/C.t);
    if(g&&g.userData.parts){
     updatePlantMorphology(g,p.c,progress,clock.elapsed,i,p.size||1);
@@ -661,7 +661,7 @@ const Simulation={
 S=StateStore.load();
 function save(){if(!StateStore.save(S))toast('Não foi possível salvar: armazenamento indisponível.')}
 let saveHandle=setInterval(()=>{if(!document.hidden)save()},GameConfig.SAVE_INTERVAL_MS);
-addEventListener('visibilitychange',()=>{
+document.addEventListener('visibilitychange',()=>{
  if(document.hidden){save();return}
  const elapsed=Math.max(0,(Date.now()-(Number(S.ts)||Date.now()))/1000);
  const grown=Simulation.applyOfflineProgress(elapsed,S);
@@ -674,7 +674,7 @@ addEventListener('pagehide',save);
 /* ---------- Módulo WorldRenderer: cena, câmera, iluminação e renderizador ---------- */
 const stage=$('#stage'),cv=$('#cv');
 const isMobile=matchMedia('(max-width: 700px)').matches;
-const R=new THREE.WebGLRenderer({canvas:cv,antialias:!isMobile,powerPreference:'high-performance'});
+let R;try{R=new THREE.WebGLRenderer({canvas:cv,antialias:!isMobile,powerPreference:'high-performance'});}catch(error){document.body.innerHTML='<main role="alert" style="padding:2rem;font:16px system-ui;color:#263b32"><h1>Não foi possível iniciar a renderização</h1><p>Este navegador não conseguiu criar um contexto WebGL. Atualize o navegador, habilite a aceleração gráfica ou tente outro dispositivo.</p></main>';throw error}
 R.setPixelRatio(Math.min(devicePixelRatio||1,isMobile?1.25:1.5));
 R.outputEncoding=THREE.sRGBEncoding;
 const scene=new THREE.Scene();scene.fog=new THREE.Fog(0xc7d9d0,25,60);
@@ -1478,13 +1478,13 @@ function scr(o){o.getWorldPosition(v3);v3.y+=1;v3.project(cam);const b=cv.getBou
 
 /* ---------- Módulo GameActions: plantio, colheita, vendas e compras ---------- */
 const ripe=p=>p&&p.p>=CROPS[p.c].t;
-function harvest(i,x,y){const p=S.plots[i],C=CROPS[p.c];
- const item={c:p.c,m:p.m,size:p.size||1,weightKg:p.weightKg||C.avgKg};
+function harvest(i,x,y){const p=S.plots[i],C=CROPS[p.c],mutation=p.m;
+ const item={c:p.c,m:mutation,size:p.size||1,weightKg:p.weightKg||C.avgKg};
  S.basket.push(item);
  // Plantas frutíferas produzem novas safras; culturas de colheita integral liberam o canteiro.
  if(C.regrow){p.p=0;p.m=null;p.weightKg=weightFor(p.c,p.size||1)}else S.plots[i]=null;
  refresh(i);
- floaty(x,y,C.n+' · '+weightLabel(item.weightKg)+' · '+fmt(val(item))+' moedas'+(p.m?' · '+p.m:''));beep(660,.1,990)}
+ floaty(x,y,C.n+' · '+weightLabel(item.weightKg)+' · '+fmt(val(item))+' moedas'+(mutation?' · '+mutation:''));beep(660,.1,990)}
 let shovelMode=false;
 function setShovelMode(active){shovelMode=!!active;const b=$('#rm');b.classList.toggle('active',shovelMode);b.setAttribute('aria-pressed',String(shovelMode));b.textContent=shovelMode?'🪏 Toque na planta':'🪏 Remover';}
 function tap(i,x,y){
@@ -1668,7 +1668,7 @@ cv.addEventListener('webglcontextlost',event=>{event.preventDefault();toast('Ren
 cv.addEventListener('webglcontextrestored',()=>{for(let i=0;i<GameConfig.PLOT_COUNT;i++)refresh(i);fit();toast('Renderização gráfica restaurada.')});
 toast('Escolha uma semente, plante nos canteiros e colha quando os frutos aparecerem!');
 // Diagnóstico leve: disponível no console para inspeção sem expor o estado mutável.
-window.GardenDiagnostics=Object.freeze({version:'15.9.0',getSnapshot:()=>({money:S.money,seeds:[...S.seeds],basket:S.basket.length,unlocked:S.unlocked,planted:S.plots.filter(Boolean).length,renderer:R.info.render,memory:R.info.memory,botanicalEngine:'8 arquiteturas procedurais independentes + FSPM + competição espacial',plants:plotM.filter(m=>m.userData.g).map(m=>({species:m.userData.g.userData.morph,seed:m.userData.g.userData.seed,fspm:m.userData.g.userData.fspm,botanical:m.userData.g.userData.botanicalStats,ecology:m.userData.g.userData.ecology,biomass:m.userData.g.userData.biomass}))})});
+window.GardenDiagnostics=Object.freeze({version:'15.11.0',systems:Object.freeze(['state-store','simulation','weather-and-mutations','world-renderer','botanical-engine','spatial-ecology','camera-and-input','game-actions','market-and-inventory','forest-audio','runtime','diagnostics']),getSnapshot:()=>({version:'15.11.0',money:S.money,seeds:[...S.seeds],basket:S.basket.length,unlocked:S.unlocked,planted:S.plots.filter(Boolean).length,renderer:R.info.render,memory:R.info.memory,botanicalEngine:'8 arquiteturas procedurais independentes + FSPM + competição espacial',plants:plotM.filter(m=>m.userData.g).map(m=>({species:m.userData.g.userData.morph,seed:m.userData.g.userData.seed,fspm:m.userData.g.userData.fspm,botanical:m.userData.g.userData.botanicalStats,ecology:m.userData.g.userData.ecology,biomass:m.userData.g.userData.biomass}))})});
 addEventListener('beforeunload',()=>{clearInterval(saveHandle);cancelAnimationFrame(clock.raf);save();resizeObserver?.disconnect();});
 </script>
 </body>
