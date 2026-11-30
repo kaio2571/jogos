@@ -446,7 +446,8 @@ function setBiome(index,announce=true){
  }
 }
 function syncBiome(){
- const target=Math.floor(score()/500)%biomes.length;
+ const progress=netRole==='host'||netRole==='guest'?Math.floor(dist/4):score();
+ const target=Math.floor(progress/500)%biomes.length;
  if(target!==activeBiomeIndex)setBiome(target,true);
 }
 
@@ -492,7 +493,21 @@ function runDeterminismProbe(){
   if(!Number.isFinite(av)||av<0||av>=1)validRange=false;
   if(i===0&&av!==ov)differentSeed=true;
  }
- return {passed:sameSeed&&validRange&&differentSeed,checks:{sameSeedReplays:sameSeed,valuesStayInZeroToOne:validRange,differentSeedsDiverge:differentSeed},samples:4096,algorithm:'mulberry32'};
+ const makeWorldSequence=stream=>{
+  let distance=0,since=0,rowGap=26,lastSafe=1;const rows=[];
+  for(let frame=0;frame<18000;frame++){
+   const currentSpeed=Math.min(50,14+distance*.01),delta=currentSpeed/60;
+   distance+=delta;since+=delta;
+   if(since>=rowGap){
+    since=0;rowGap=Math.max(24,currentSpeed*1.15)+stream()*8;
+    const pattern=createObstacleRowPattern(stream,distance,lastSafe);lastSafe=pattern.safe;
+    rows.push([Math.round(distance*1000),pattern.triple,pattern.obstacles]);
+   }
+  }
+  return JSON.stringify(rows);
+ };
+ const sameSeedWorlds=makeWorldSequence(createRandomStream(seed))===makeWorldSequence(createRandomStream(seed));
+ return {passed:sameSeed&&validRange&&differentSeed&&sameSeedWorlds,checks:{sameSeedReplays:sameSeed,valuesStayInZeroToOne:validRange,differentSeedsDiverge:differentSeed,obstacleRowsMatchAcrossLocalReplicas:sameSeedWorlds},samples:4096,worldFrames:18000,algorithm:'mulberry32'};
 }
 window.KAIO_DINO_DETERMINISM_TEST=runDeterminismProbe;
 if(new URLSearchParams(location.search).get('test')==='determinism'){
@@ -636,8 +651,8 @@ let AC,muted=false;function beep(f,d,ty,v,f2){if(muted)return;try{AC=AC||new(win
 /* ---------- jogo ---------- */
 let state='ready',lock=0,dist=0,nCoins=0,speed=14,laneI=1,px=0,py=0,vy=0,slideT=0,wantSlide=false,ph=1.6,safe=1,sinceRow=0,gap=26,shake=0,phase=0,best=0;
 const NET_PEER_PREFIX='kaio-kbg-dino-';
-let netRole=null,netPeer=null,netChannel=null,netRoomCode='',netRoomTimer=null,netConnectTimer=null,netSnapshotTimer=0,netObsSeq=0,netCoinSeq=0,mpPlayers=null,mpTargetPlayers=null,mpLastSnapshotAt=0,mpGuestCoins=0,mpStaleShown=false,mpInputSeq=0,mpLastInputAt=0,mpPendingInput=null,mpLastInputAck=0,mpRemoteInput=null,mpRemoteInputSeq=0,mpRemoteAppliedSeq=0,mpRemoteJumpSeq=0,mpRemoteDuckSeq=0,mpGuestJumpSeq=0,mpGuestDuckSeq=0,mpSimTime=0,mpSnapshotSeq=0,mpLastSnapshotSeq=0,mpSnapshotBuffer=[],mpRemotePresenceSeq=0,mpRemoteHeartbeatAt=0,mpGuestPresenceSeq=0,mpGuestPresenceTimer=0;
-const MP_INTERPOLATION_DELAY=.18,MP_MAX_SNAPSHOTS=12,MP_INPUT_RETRY_MS=90,MP_INPUT_HIGH_WATER=16*1024;
+let netRole=null,netPeer=null,netChannel=null,netRoomCode='',netRoomTimer=null,netConnectTimer=null,netSnapshotTimer=0,netObsSeq=0,netCoinSeq=0,mpPlayers=null,mpLastSnapshotAt=0,mpGuestCoins=0,mpStaleShown=false,mpInputSeq=0,mpLastInputAt=0,mpPendingInput=null,mpLastInputAck=0,mpRemoteInput=null,mpRemoteInputSeq=0,mpRemoteAppliedSeq=0,mpRemoteJumpSeq=0,mpRemoteDuckSeq=0,mpGuestJumpSeq=0,mpGuestDuckSeq=0,mpSimTime=0,mpSimTick=0,mpLocalWorldTick=0,mpHostTick=0,mpHostTickAt=0,mpHostTickRate=60,mpSnapshotSeq=0,mpLastSnapshotSeq=0,mpRemotePresenceSeq=0,mpRemoteHeartbeatAt=0,mpGuestPresenceSeq=0,mpGuestPresenceTimer=0,mpSeedMismatchShown=false;
+const HOST_STEP=1/60,MP_WORLD_LAG_TICKS=1,MP_INPUT_RETRY_MS=90,MP_INPUT_HIGH_WATER=16*1024;
 const mpActive=()=>netRole==='host'||netRole==='guest';
 const localPlayerIndex=()=>netRole==='guest'?1:0;
 try{best=+localStorage.getItem('dinorush')||0}catch(e){}
@@ -652,33 +667,28 @@ function removeObstacleAt(index){
 }
 function place(k,lane,z){const o=k==='c'?{m:cactus(1),hw:.45,y0:0,y1:1.35,hz:.4}:k==='b'?{m:barrier(),hw:1,y0:1,y1:1.9,hz:.35}:{m:train(),hw:1,y0:0,y1:3.2,hz:4};
  o.kind=k;o.id=++netObsSeq;o.m.position.set((lane-1)*LW,0,z);scene.add(o.m);obs.push(o)}
-function pick(allowTrain=true){
- const r=worldRandom();
- if(dist<120)return r<.62?'c':'b';
- if(dist<300)return r<.48?'c':'b';
+function pick(allowTrain=true,random=worldRandom,distance=dist){
+ const r=random();
+ if(distance<120)return r<.62?'c':'b';
+ if(distance<300)return r<.48?'c':'b';
  if(allowTrain&&r>.84)return 't';
  return r<.52?'c':'b';
 }
-/* Fileiras mais imprevisíveis: normalmente 2 obstáculos; ocasionalmente 3.
-   Fileiras triplas usam apenas obstáculos saltáveis, nunca três paredes/trens. */
-function row(){
- const z=-100;
- const triple=dist>220&&worldRandom()<.42;
- const lanes=[0,1,2];
+function createObstacleRowPattern(random,distance,currentSafe){
+ const triple=distance>220&&random()<.42,lanes=[0,1,2];
  for(let i=lanes.length-1;i>0;i--){
-  const j=Math.floor(worldRandom()*(i+1));
-  [lanes[i],lanes[j]]=[lanes[j],lanes[i]];
+  const j=Math.floor(random()*(i+1));[lanes[i],lanes[j]]=[lanes[j],lanes[i]];
  }
- safe=Math.max(0,Math.min(2,safe+Math.floor(worldRandom()*3)-1));
- const count=triple?3:2;
- const blocked=triple?lanes:lanes.filter(l=>l!==safe);
- for(let i=0;i<blocked.length;i++){
-  /* Em fileiras triplas, todas as opções continuam transponíveis com salto. */
-  const k=pick(!triple);
-  place(k,blocked[i],z);
- }
- /* Só oferece moedas quando existe uma pista realmente livre. */
- if(!triple){
+ const nextSafe=Math.max(0,Math.min(2,currentSafe+Math.floor(random()*3)-1));
+ const blocked=triple?lanes:lanes.filter(l=>l!==nextSafe);
+ const obstacles=blocked.map(lane=>({lane,kind:pick(!triple,random,distance)}));
+ return {triple,safe:nextSafe,obstacles};
+}
+/* Cada aparelho gera suas próprias entidades a partir da mesma seed e do mesmo relógio. */
+function row(){
+ const z=-100,pattern=createObstacleRowPattern(worldRandom,dist,safe);safe=pattern.safe;
+ pattern.obstacles.forEach(item=>place(item.kind,item.lane,z));
+ if(!pattern.triple){
   for(let k=0;k<5;k++){
    const c=new THREE.Mesh(coinGeo,mGold);
    c.position.set((safe-1)*LW,1,z+7+k*2.2);
@@ -742,8 +752,7 @@ function randomMpPin(){const a=new Uint32Array(1);if(crypto&&crypto.getRandomVal
 function mpError(e){const t=e&&e.type||'';if(t==='peer-unavailable')return 'Não encontramos essa sala. Confira o PIN.';if(t==='unavailable-id')return 'Esse PIN já está ocupado. Vamos escolher outro.';if(t==='browser-incompatible')return 'Este navegador não oferece suporte à conexão multiplayer.';if(t==='network'||t==='server-error'||t==='socket-error'||t==='socket-closed')return 'Falha no serviço de conexão. Confira a internet.';if(t==='webrtc')return 'Não foi possível conectar os aparelhos diretamente. Confira a rede.';return 'Não foi possível conectar. Tente novamente.';}
 function openMpPeer(id){return new Promise((resolve,reject)=>{let done=false,p;const timer=setTimeout(()=>{if(done)return;done=true;try{p&&p.destroy()}catch(e){}reject(new Error('timeout'));},12000);try{p=new Peer(id,{debug:0});}catch(e){clearTimeout(timer);reject(e);return;}p.on('open',()=>{if(done)return;done=true;clearTimeout(timer);resolve(p);});p.on('error',e=>{if(done)return;done=true;clearTimeout(timer);try{p.destroy()}catch(x){}reject(e);});});}
 function leaveMultiplayer(){
- interpolateMpSnapshots._cache=null;
- clearTimeout(netRoomTimer);clearTimeout(netConnectTimer);netRoomTimer=netConnectTimer=null;mpPlayers=null;mpTargetPlayers=null;mpLastSnapshotAt=0;mpStaleShown=false;mpSnapshotBuffer=[];mpLastSnapshotSeq=0;mpSimTime=0;mpSnapshotSeq=0;mpPendingInput=null;mpLastInputAck=0;mpRemoteInput=null;mpRemoteInputSeq=0;mpRemoteAppliedSeq=0;mpRemoteJumpSeq=0;mpRemoteDuckSeq=0;mpGuestJumpSeq=0;mpGuestDuckSeq=0;
+ clearTimeout(netRoomTimer);clearTimeout(netConnectTimer);netRoomTimer=netConnectTimer=null;mpPlayers=null;mpLastSnapshotAt=0;mpStaleShown=false;mpLastSnapshotSeq=0;mpSimTime=0;mpSimTick=0;mpLocalWorldTick=0;mpHostTick=0;mpHostTickAt=0;mpHostTickRate=60;mpSnapshotSeq=0;mpSeedMismatchShown=false;mpPendingInput=null;mpLastInputAck=0;mpRemoteInput=null;mpRemoteInputSeq=0;mpRemoteAppliedSeq=0;mpRemoteJumpSeq=0;mpRemoteDuckSeq=0;mpGuestJumpSeq=0;mpGuestDuckSeq=0;
  const ch=netChannel,p=netPeer;netRole=null;netChannel=null;netPeer=null;netRoomCode='';mpPlayers=null;clearTimeout(netSnapshotTimer);
  try{if(ch)ch.close()}catch(e){}try{if(p&&!p.destroyed)p.destroy()}catch(e){}
  applyRenderQualityProfile();
@@ -783,10 +792,9 @@ function joinMpRoom(){
  netConnectTimer=setTimeout(()=>{if(netRole==='guest'&&(!netChannel||!netChannel.open)){leaveMultiplayer();$('#mp-join-panel').hidden=false;mpStatus('Sala não encontrada. Confira o PIN e tente novamente.');}},18000);
 }
 function startMultiplayer(){
- interpolateMpSnapshots._cache=null;
  setWorldSeed(createRandomSeed());
- reset();mpPlayers=[{lane:0,x:-LW,y:0,vy:0,slide:0,alive:true,coins:0},{lane:2,x:LW,y:0,vy:0,slide:0,alive:true,coins:0}];mpRemotePresenceSeq=0;mpRemoteHeartbeatAt=performance.now();mpGuestPresenceSeq=0;mpGuestPresenceTimer=0;
- netObsSeq=0;netCoinSeq=0;netSnapshotTimer=0;mpGuestCoins=0;mpSimTime=0;mpSnapshotSeq=0;mpLastSnapshotSeq=0;mpSnapshotBuffer=[];mpLastSnapshotAt=0;mpInputSeq=0;mpLastInputAt=0;mpPendingInput=null;mpLastInputAck=0;mpRemoteInput=null;mpRemoteInputSeq=0;mpRemoteAppliedSeq=0;mpRemoteJumpSeq=0;mpRemoteDuckSeq=0;mpGuestJumpSeq=0;mpGuestDuckSeq=0;state='run';rivalDino.visible=true;rivalShadow.visible=true;
+ reset();mpPlayers=[{lane:0,x:-LW,y:0,vy:0,slide:0,alive:true,coins:0},{lane:2,x:LW,y:0,vy:0,slide:0,alive:true,coins:0}];mpRemotePresenceSeq=0;mpRemoteHeartbeatAt=performance.now();mpGuestPresenceSeq=0;mpGuestPresenceTimer=0;mpSeedMismatchShown=false;
+ netObsSeq=0;netCoinSeq=0;netSnapshotTimer=0;mpGuestCoins=0;mpSimTime=0;mpSimTick=0;mpLocalWorldTick=0;mpHostTick=0;mpHostTickAt=0;mpHostTickRate=60;mpSnapshotSeq=0;mpLastSnapshotSeq=0;mpLastSnapshotAt=0;mpInputSeq=0;mpLastInputAt=0;mpPendingInput=null;mpLastInputAck=0;mpRemoteInput=null;mpRemoteInputSeq=0;mpRemoteAppliedSeq=0;mpRemoteJumpSeq=0;mpRemoteDuckSeq=0;mpGuestJumpSeq=0;mpGuestDuckSeq=0;state='run';rivalDino.visible=true;rivalShadow.visible=true;
  applyRenderQualityProfile();
  mDinoSkin.color.set(0x2587ff);$('#ov').hidden=true;$('#pause').textContent='Ⅱ';beep(440,.1,'square',.04,660);
  if(netRole==='host')sendMpSnapshot(true);
@@ -835,7 +843,7 @@ function mpAction(action){
  else if(action==='duck'){if(p.y>.15)p.vy=-22;else p.slide=.75;}
 }
 function applyRemotePresence(m){
- if(netRole!=='host'||!mpPlayers||!mpPlayers[1]||m.heartbeat!==true||
+ if(netRole!=='host'||!mpPlayers||!mpPlayers[1]||m.heartbeat!==true||m.worldSeed!==worldSeed||
     !Number.isSafeInteger(m.seq)||m.seq<=mpRemotePresenceSeq||
     !Number.isInteger(m.lane)||m.lane<0||m.lane>2||
     !Number.isFinite(m.x)||m.x< -LW-.8||m.x>LW+.8||
@@ -848,74 +856,78 @@ function sendMpPresence(){
  if(netRole!=='guest'||!netChannel||!netChannel.open||!mpPlayers||!mpPlayers[1])return;
  const p=mpPlayers[1],dc=netChannel.dataChannel;
  if(dc&&Number(dc.bufferedAmount)>8*1024)return;
- try{netChannel.send({kind:'presence',seq:++mpGuestPresenceSeq,heartbeat:true,lane:p.lane,x:p.x,y:p.y,slide:p.slide});}catch(e){}
+ try{netChannel.send({kind:'presence',worldSeed,seq:++mpGuestPresenceSeq,heartbeat:true,lane:p.lane,x:p.x,y:p.y,slide:p.slide});}catch(e){}
 }
 /* Heartbeat continua durante pausa; não depende do estado visual da corrida. */
 setInterval(()=>{if(netRole==='guest')sendMpPresence();},50);
 
-const MP_PROTOCOL_VERSION=2;
+const MP_PROTOCOL_VERSION=3;
 function mpSnapshot(){
- return {kind:'snapshot',protocolVersion:MP_PROTOCOL_VERSION,worldSeed,seq:mpSnapshotSeq+1,simTime:mpSimTime,state,dist,speed,biome:activeBiomeIndex,players:mpPlayers.map(p=>({lane:p.lane,x:p.x,y:p.y,slide:p.slide,alive:p.alive,coins:p.coins})),obs:obs.map(o=>({id:o.id,kind:o.kind,x:o.m.position.x,z:o.m.position.z})),coins:coins.map(o=>({id:o.userData.netId,x:o.position.x,y:o.position.y,z:o.position.z})),winner:mpPlayers.findIndex(p=>p.alive)};
+ return {kind:'snapshot',protocolVersion:MP_PROTOCOL_VERSION,worldSeed,seq:mpSnapshotSeq+1,simTick:mpSimTick,state,
+  players:mpPlayers.map(p=>({lane:p.lane,x:p.x,y:p.y,slide:p.slide,alive:p.alive,coins:p.coins}))};
 }
 function sendMpSnapshot(force=false){
  if(netRole!=='host'||!netChannel||!netChannel.open)return;
  const buffered=netChannel.dataChannel?Number(netChannel.dataChannel.bufferedAmount)||0:0;
- if(!force&&(buffered>24*1024||(Number(netChannel.bufferSize)||0)>2))return;
- const packet=mpSnapshot();packet.seq=++mpSnapshotSeq;packet.inputAck=mpRemoteAppliedSeq;
+ if(!force&&(buffered>8*1024||(Number(netChannel.bufferSize)||0)>2))return;
+ const packet=mpSnapshot();packet.seq=++mpSnapshotSeq;
  try{netChannel.send(packet);}catch(e){}
 }
-function syncGuestObjects(snapshot){
- const incoming=new Map(snapshot.obs.map(o=>[o.id,o]));
- for(let i=obs.length-1;i>=0;i--){if(!incoming.has(obs[i].id))removeObstacleAt(i);}
- const existing=new Map(obs.map(o=>[o.id,o]));
- incoming.forEach(data=>{let o=existing.get(data.id);if(!o){const lane=Math.max(0,Math.min(2,Math.round(data.x/LW+1)));place(data.kind,lane,data.z);o=obs[obs.length-1];o.id=data.id;o.m.position.set(data.x,0,data.z);}o.targetX=data.x;o.targetZ=data.z;});
- const incomingCoins=new Map(snapshot.coins.map(o=>[o.id,o]));
- for(let i=coins.length-1;i>=0;i--){const id=coins[i].userData.netId;if(!incomingCoins.has(id)){scene.remove(coins[i]);coins.splice(i,1);}}
- const existingCoins=new Map(coins.map(o=>[o.userData.netId,o]));
- incomingCoins.forEach(data=>{let o=existingCoins.get(data.id);if(!o){o=new THREE.Mesh(coinGeo,mGold);o.userData.netId=data.id;o.position.set(data.x,data.y,data.z);scene.add(o);coins.push(o);}o.targetX=data.x;o.targetY=data.y;o.targetZ=data.z;});
-}
 function applyMpSnapshot(m){
- if(!m||m.protocolVersion!==MP_PROTOCOL_VERSION||!Number.isSafeInteger(m.worldSeed)||m.worldSeed<=0||m.worldSeed>0xffffffff){mpStatus('Versão de protocolo incompatível. Atualize os dois aparelhos.');return;}
- if(!Array.isArray(m.players)||m.players.length!==2||!Number.isFinite(m.seq)||!Number.isFinite(m.simTime))return;
- if(mpPlayers&&m.worldSeed!==worldSeed){mpStatus('A seed do mundo mudou durante a partida. Pacote ignorado.');return;}
- if(m.seq<=mpLastSnapshotSeq||m.simTime<(mpSnapshotBuffer.length?mpSnapshotBuffer[mpSnapshotBuffer.length-1].simTime:0))return;
- mpLastSnapshotSeq=m.seq;
- if(Number.isSafeInteger(m.inputAck))mpLastInputAck=Math.max(mpLastInputAck,Math.min(mpInputSeq,m.inputAck));
- if(mpPendingInput&&mpLastInputAck>=mpPendingInput.seq)mpPendingInput=null;
- const snapshot={protocolVersion:m.protocolVersion,worldSeed:m.worldSeed,seq:m.seq,simTime:m.simTime,state:m.state,dist:m.dist,speed:m.speed,biome:m.biome,winner:m.winner,players:m.players.map(p=>({...p})),obs:m.obs.map(o=>({...o})),coins:m.coins.map(c=>({...c}))};
- mpSnapshotBuffer.push(snapshot);if(mpSnapshotBuffer.length>MP_MAX_SNAPSHOTS)mpSnapshotBuffer.shift();
- if(!mpPlayers){setWorldSeed(snapshot.worldSeed);reset();mpPlayers=snapshot.players.map(p=>({...p,vy:0}));rivalDino.visible=true;rivalShadow.visible=true;mDinoSkin.color.set(0x2587ff);}
- mpTargetPlayers=snapshot.players.map(p=>({...p}));if(mpPlayers[1]){mpPlayers[1].alive=snapshot.players[1].alive;mpPlayers[1].coins=snapshot.players[1].coins;}dist=snapshot.dist;speed=snapshot.speed;
- if(snapshot.biome!==activeBiomeIndex)setBiome(snapshot.biome,false);
- const local=snapshot.players[1];if(local.coins>mpGuestCoins){const earned=local.coins-mpGuestCoins;bankCoins+=earned;saveBank();mpGuestCoins=local.coins;}
- if(snapshot.state==='over'){finishMultiplayer(snapshot.winner,snapshot.winner===localPlayerIndex()?'Você venceu! O rival foi eliminado.':'Você foi eliminado. O rival sobreviveu.',false);return;}
- if(snapshot.state==='paused'){if(state!=='paused')show('Partida pausada','O anfitrião pausou a corrida. Aguarde a retomada.','Aguardando');state='paused';}
- else{state='run';$('#ov').hidden=true;}
- mpLastSnapshotAt=performance.now();
-}
-function interpolateMpSnapshots(){
- if(!mpSnapshotBuffer.length||!mpPlayers)return;
- const latest=mpSnapshotBuffer[mpSnapshotBuffer.length-1],renderTime=Math.max(mpSnapshotBuffer[0].simTime,latest.simTime-MP_INTERPOLATION_DELAY);
- let a=mpSnapshotBuffer[0],b=latest;
- for(let i=1;i<mpSnapshotBuffer.length;i++){if(mpSnapshotBuffer[i].simTime>=renderTime){a=mpSnapshotBuffer[i-1];b=mpSnapshotBuffer[i];break;}}
- const span=b.simTime-a.simTime,alpha=span>0?Math.max(0,Math.min(1,(renderTime-a.simTime)/span)):1,lerp=(x,y)=>x+(y-x)*alpha;
- /* Índices e reconciliação estrutural são refeitos somente quando o par de snapshots muda,
-    nunca a cada frame de renderização. */
- const key=a.seq+':'+b.seq;
- let cache=interpolateMpSnapshots._cache;
- if(!cache||cache.key!==key){
-  const obsA=new Map(a.obs.map(o=>[o.id,o])),obsB=new Map(b.obs.map(o=>[o.id,o]));
-  const coinsA=new Map(a.coins.map(c=>[c.id,c])),coinsB=new Map(b.coins.map(c=>[c.id,c]));
-  const merge=(left,right)=>{const map=new Map(left);right.forEach((v,id)=>map.set(id,v));return [...map.values()];};
-  syncGuestObjects({obs:merge(obsA,obsB),coins:merge(coinsA,coinsB)});
-  cache={key,obsA,obsB,coinsA,coinsB};
-  interpolateMpSnapshots._cache=cache;
+ if(netRole!=='guest'||!m||m.protocolVersion!==MP_PROTOCOL_VERSION||
+    !Number.isSafeInteger(m.worldSeed)||m.worldSeed<=0||m.worldSeed>0xffffffff||
+    !Number.isSafeInteger(m.seq)||m.seq<1||
+    !Number.isSafeInteger(m.simTick)||m.simTick<0||
+    !['run','paused','over'].includes(m.state)||
+    !Array.isArray(m.players)||m.players.length!==2)return;
+ const validPlayers=m.players.every(p=>p&&typeof p.alive==='boolean'&&
+  Number.isInteger(p.lane)&&p.lane>=0&&p.lane<=2&&
+  Number.isFinite(p.x)&&Math.abs(p.x)<=LW+.8&&
+  Number.isFinite(p.y)&&p.y>=0&&p.y<=2.5&&
+  Number.isFinite(p.slide)&&p.slide>=0&&p.slide<=1&&
+  Number.isSafeInteger(p.coins)&&p.coins>=0);
+ if(!validPlayers)return;
+ if(mpPlayers&&m.worldSeed!==worldSeed){
+  if(!mpSeedMismatchShown){mpSeedMismatchShown=true;mpStatus('A seed do mundo mudou. Reconecte para sincronizar a pista.');}
+  return;
  }
- for(let i=0;i<2;i++){if(netRole==='guest'&&i===1)continue;const p=mpPlayers[i],pa=a.players[i],pb=b.players[i];if(!p||!pa||!pb)continue;p.x=lerp(pa.x,pb.x);p.y=lerp(pa.y,pb.y);p.lane=alpha<.5?pa.lane:pb.lane;p.slide=lerp(pa.slide,pb.slide);p.alive=alpha<.5?pa.alive:pb.alive;p.coins=pb.coins;}
- const entity=(left,right,id)=>{const va=left.get(id),vb=right.get(id);if(va&&vb)return {x:lerp(va.x,vb.x),y:lerp(va.y??0,vb.y??0),z:lerp(va.z,vb.z)};return vb||va;};
- for(const o of obs){const v=entity(cache.obsA,cache.obsB,o.id);if(v){o.m.position.x=v.x;o.m.position.z=v.z;}}
- for(const c of coins){const v=entity(cache.coinsA,cache.coinsB,c.userData.netId);if(v){c.position.x=v.x;c.position.y=v.y;c.position.z=v.z;}}
- dist=lerp(a.dist,b.dist);speed=b.speed;
+ if(m.seq<=mpLastSnapshotSeq||m.simTick<mpHostTick)return;
+ if(!mpPlayers){
+  if(m.simTick>18000){mpStatus('A sincronização inicial demorou demais. Reconecte para reconstruir a pista.');return;}
+  setWorldSeed(m.worldSeed);reset();
+  mpPlayers=m.players.map(p=>({...p,vy:0}));
+  mpLocalWorldTick=0;mpSimTime=0;state='run';
+  /* O anfitrião inicia a sala no tick zero; replay limita-se à latência de abertura. */
+  for(let i=0;i<m.simTick;i++)guestWorldStep(HOST_STEP);
+  rivalDino.visible=true;rivalShadow.visible=true;mDinoSkin.color.set(0x2587ff);
+ }
+ mpLastSnapshotSeq=m.seq;
+ const receivedAt=performance.now();
+ if(mpHostTickAt>0&&m.simTick>mpHostTick){
+  const elapsed=(receivedAt-mpHostTickAt)/1000;
+  if(elapsed>.01){
+   const observedRate=(m.simTick-mpHostTick)/elapsed;
+   mpHostTickRate=Math.max(24,Math.min(72,mpHostTickRate*.8+observedRate*.2));
+  }
+ }
+ mpHostTick=m.simTick;mpHostTickAt=receivedAt;mpLastSnapshotAt=receivedAt;
+ for(let i=0;i<2;i++){
+  const source=m.players[i],target=mpPlayers[i];
+  target.alive=source.alive;target.coins=source.coins;
+  /* O convidado conserva a própria simulação local; recebe a pose do anfitrião. */
+  if(i===0){target.lane=source.lane;target.x=source.x;target.y=source.y;target.slide=source.slide;}
+ }
+ const local=mpPlayers[1];
+ if(local.coins>mpGuestCoins){const earned=local.coins-mpGuestCoins;bankCoins+=earned;saveBank();mpGuestCoins=local.coins;}
+ if(m.state==='over'){
+  const aliveCount=mpPlayers.reduce((n,p)=>n+(p.alive?1:0),0);
+  const winner=aliveCount===1?mpPlayers.findIndex(p=>p.alive):-1;
+  finishMultiplayer(winner,winner===localPlayerIndex()?'Você venceu! O rival foi eliminado.':winner===-1?'Os dois dinossauros foram eliminados! Empate.':'Você foi eliminado. O rival sobreviveu.',false);return;
+ }
+ if(m.state==='paused'){
+  if(state!=='paused')show('Partida pausada','O anfitrião pausou a corrida. Aguarde a retomada.','Aguardando');
+  state='paused';
+ }else{state='run';$('#ov').hidden=true;}
 }
 function finishMultiplayer(winner,message,notify=true){
  if(state==='over')return;
@@ -1067,6 +1079,30 @@ function applyRenderQualityProfile(){
  clouds.forEach(cloud=>cloud.visible=true);
  if(ridges[2])ridges[2].visible=true;
 }
+function guestWorldStep(simDt){
+ if(!(simDt>0)||netRole!=='guest'||!mpPlayers)return;
+ speed=Math.min(50,14+dist*.01);
+ const ds=speed*simDt;dist+=ds;syncBiome();
+ sinceRow+=ds;
+ if(sinceRow>=gap){sinceRow=0;gap=Math.max(24,speed*1.15)+worldRandom()*8;row();}
+ for(let i=obs.length-1;i>=0;i--){
+  const o=obs[i];o.m.position.z+=ds;
+  if(o.m.position.z>14)removeObstacleAt(i);
+ }
+ for(let i=coins.length-1;i>=0;i--){
+  const coin=coins[i],prevZ=coin.position.z;
+  coin.position.z+=ds;coin.rotation.y+=simDt*5;
+  let collected=false;
+  if(prevZ<=1&&coin.position.z>=-1){
+   for(const player of mpPlayers){
+    if(!player.alive)continue;
+    if(Math.abs(coin.position.x-player.x)<.9&&coin.position.y>player.y-.3&&coin.position.y<player.y+(player.slide>0?.8:1.6)+.3){collected=true;break;}
+   }
+  }
+  if(coin.position.z>8||collected){scene.remove(coin);coins.splice(i,1);}
+ }
+ mpLocalWorldTick++;mpSimTime=mpLocalWorldTick*HOST_STEP;
+}
 function hostSimulationStep(simDt){
  if(simDt>0&&state==='run'&&netRole==='host'&&mpPlayers){
   if(mpRemoteHeartbeatAt&&performance.now()-mpRemoteHeartbeatAt>1800){
@@ -1082,23 +1118,30 @@ function hostSimulationStep(simDt){
    for(const set of biomeScenery){for(const m of set){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=138+visualRandom()*22;m.position.x=side();}}}}
    for(const m of markers){if(m.visible){m.position.z+=ds;if(m.position.z>12)m.position.z-=126;}}
    for(const cloud of clouds){cloud.position.x+=simDt*.22;if(cloud.position.x>25)cloud.position.x=-25;}
-   mpSimTime+=simDt;phase+=simDt*speed*.7;netSnapshotTimer+=simDt;if(netSnapshotTimer>=.12){netSnapshotTimer%=.12;sendMpSnapshot();}
+   mpSimTick++;mpSimTime=mpSimTick*HOST_STEP;phase+=simDt*speed*.7;netSnapshotTimer+=simDt;if(netSnapshotTimer>=.12){netSnapshotTimer%=.12;sendMpSnapshot();}
    if(mpPlayers.some(p=>!p.alive)){const alive=mpPlayers.map((p,i)=>p.alive?i:-1).filter(i=>i>=0);const winner=alive.length===1?alive[0]:-1;finishMultiplayer(winner,winner===-1?'Os dois dinossauros foram eliminados! Empate.':winner===0?'Você venceu! O rival foi eliminado.':'O rival venceu! Seu dinossauro foi eliminado.',true);sendMpSnapshot(true);}
   
  }
 }
 
-/* Simulação autoritativa em cadência fixa, fora do requestAnimationFrame.
-   O render loop pode variar de FPS sem alterar a frequência da física do host. */
-const HOST_STEP=1/60;
+/* Simulação local determinística nos dois aparelhos.
+   O anfitrião valida colisões; o convidado cria e move sua própria pista. */
 let hostSimAccumulator=0,hostSimLastAt=performance.now();
 setInterval(()=>{
- if(netRole!=='host'||state!=='run'||!mpPlayers){hostSimAccumulator=0;hostSimLastAt=performance.now();return;}
- const now=performance.now(),elapsed=Math.min(.05,Math.max(0,(now-hostSimLastAt)/1000));hostSimLastAt=now;
- hostSimAccumulator=Math.min(HOST_STEP*3,hostSimAccumulator+elapsed);
- let steps=0;
- while(hostSimAccumulator>=HOST_STEP&&steps<3){hostSimulationStep(HOST_STEP);hostSimAccumulator-=HOST_STEP;steps++;}
- if(steps===3&&hostSimAccumulator>=HOST_STEP)hostSimAccumulator=0;
+ const now=performance.now();
+ if(state!=='run'||!mpPlayers||!mpActive()){hostSimAccumulator=0;hostSimLastAt=now;return;}
+ if(netRole==='host'){
+  const elapsed=Math.min(.05,Math.max(0,(now-hostSimLastAt)/1000));hostSimLastAt=now;
+  hostSimAccumulator=Math.min(HOST_STEP*3,hostSimAccumulator+elapsed);
+  let steps=0;
+  while(hostSimAccumulator>=HOST_STEP&&steps<3){hostSimulationStep(HOST_STEP);hostSimAccumulator-=HOST_STEP;steps++;}
+  if(steps===3&&hostSimAccumulator>=HOST_STEP)hostSimAccumulator=0;
+ }else if(netRole==='guest'&&mpHostTickAt){
+  const elapsedTicks=Math.floor((now-mpHostTickAt)*mpHostTickRate/1000);
+  const targetTick=Math.max(0,mpHostTick+elapsedTicks-MP_WORLD_LAG_TICKS);
+  const steps=Math.min(4,Math.max(0,targetTick-mpLocalWorldTick));
+  for(let i=0;i<steps;i++)guestWorldStep(HOST_STEP);
+ }
 },16);
 function tick(){
  requestAnimationFrame(tick);
@@ -1134,12 +1177,10 @@ function tick(){
  const tx=(laneI-1)*LW;
  if(state==='run'&&netRole==='guest'&&mpPlayers){
   const ds=speed*dt;
-  interpolateMpSnapshots();
   const guest=mpPlayers[1];
   if(guest&&guest.alive){guest.x+=((guest.lane-1)*LW-guest.x)*Math.min(1,14*dt);guest.vy=(guest.vy||0)-34*dt;guest.y+=guest.vy*dt;if(guest.y<=0){guest.y=0;guest.vy=0;}if(guest.slide>0)guest.slide=Math.max(0,guest.slide-dt);}
-  for(const coin of coins)coin.rotation.y+=dt*5;
-  /* Entidades de jogo vêm exclusivamente dos snapshots interpolados.
-     Elementos decorativos acompanham a mesma velocidade do mundo. */
+  /* Obstáculos e moedas são criados localmente a partir da seed compartilhada.
+     A rede fornece apenas relógio, estado dos jogadores e sobrevivência. */
   for(const d of dashes){d.position.z+=ds;if(d.position.z>12)d.position.z-=216;}
   for(const m of deco){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=132+visualRandom()*18;m.position.x=side();}}}
   for(const set of biomeScenery){for(const m of set){if(m.visible){m.position.z+=ds;if(m.position.z>12){m.position.z-=138+visualRandom()*22;m.position.x=side();}}}}
