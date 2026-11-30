@@ -563,7 +563,7 @@ const L=c=>new THREE.MeshLambertMaterial({color:c});
 const mDirt=L(0x76513b),mLock=L(0x46594b),mLeaf=L(0x527d4b),mGnd=L(0x78966f),mWood=L(0xa9784d);
 const cs=n=>getComputedStyle(document.documentElement).getPropertyValue(n).trim();
 const sky=new THREE.Color(),cur=new THREE.Color(),tint=new THREE.Color(0x7f8fa3);
-function theme(){sky.set(cs('--sky'));mGnd.color.set(cs('--ground'));hemi.intensity=parseFloat(cs('--lum'))||1;sun.intensity=.6*(parseFloat(cs('--lum'))||1)}
+function theme(){sky.set(0x79c9f5);mGnd.color.set(cs('--ground'));hemi.intensity=parseFloat(cs('--lum'))||1;sun.intensity=.6*(parseFloat(cs('--lum'))||1)}
 theme();matchMedia('(prefers-color-scheme: dark)').addEventListener('change',theme);
 
 const gnd=new THREE.Mesh(new THREE.PlaneGeometry(80,80),mGnd);gnd.rotation.x=-Math.PI/2;scene.add(gnd);
@@ -571,6 +571,41 @@ const bg=new THREE.BoxGeometry(1,1,1);
 function bar(w,h,d,x,y,z){const m=new THREE.Mesh(bg,mWood);m.scale.set(w,h,d);m.position.set(x,y,z);scene.add(m)}
 for(let i=-3;i<=3;i++){const p=i*2;for(const s of[-6.4,6.4]){bar(.2,1,.2,p,.5,s);bar(.2,1,.2,s,.5,p)}}
 for(const s of[-6.4,6.4])for(const y of[.35,.75]){bar(13,.1,.1,0,y,s);bar(.1,.1,13,s,y,0)}
+
+/* ---------- Ambiente externo: árvores perimetrais e céu com nuvens ---------- */
+const treeTrunkMat=new THREE.MeshLambertMaterial({color:0x795039});
+const treeLeafMats=[0x477b43,0x568b4a,0x6a9b55].map(color=>new THREE.MeshLambertMaterial({color}));
+const cloudMat=new THREE.MeshLambertMaterial({color:0xffffff});
+const trunkGeo=new THREE.CylinderGeometry(.16,.24,1.7,7);
+const crownGeo=new THREE.SphereGeometry(1,9,7);
+const crownConeGeo=new THREE.ConeGeometry(1,1.55,8);
+const scenery=new THREE.Group();scene.add(scenery);
+function makeTree(x,z,scale,seed){
+ const g=new THREE.Group();g.position.set(x,0,z);g.scale.setScalar(scale);
+ const trunk=new THREE.Mesh(trunkGeo,treeTrunkMat);trunk.position.y=.85;g.add(trunk);
+ const rng=()=>{seed=(seed*1664525+1013904223)>>>0;return seed/4294967296};
+ const crownCount=3+Math.floor(rng()*3);
+ for(let j=0;j<crownCount;j++){
+  const crown=new THREE.Mesh(j===0?crownConeGeo:crownGeo,treeLeafMats[Math.floor(rng()*treeLeafMats.length)]);
+  crown.position.set((rng()-.5)*.72,1.75+rng()*1.25,(rng()-.5)*.72);
+  const size=.72+rng()*.42;crown.scale.set(size,j===0?1.12:size*.86,size);g.add(crown);
+ }
+ scenery.add(g);
+}
+const treePositions=[[-9,-8],[-5,-10],[0,-10],[5,-10],[9,-8],[10,-3],[10,3],[9,8],[5,10],[0,10],[-5,10],[-9,8],[-10,3],[-10,-3]];
+treePositions.forEach(([x,z],i)=>makeTree(x,z,.9+(i%4)*.09,73+i*19));
+const clouds=[];
+function makeCloud(x,y,z,s,drift){
+ const g=new THREE.Group();g.position.set(x,y,z);g.scale.setScalar(s);
+ for(const [px,py,pz,r] of [[0,0,0,1.05],[-.9,-.12,.04,.72],[.82,-.08,-.03,.78],[-.38,.34,0,.78],[.42,.36,.02,.72]]){
+  const puff=new THREE.Mesh(crownGeo,cloudMat);puff.position.set(px,py,pz);puff.scale.set(r*.95,r*.62,r*.58);g.add(puff);
+ }
+ scenery.add(g);clouds.push({group:g,drift});
+}
+makeCloud(-17,12,-20,2.0,.16);makeCloud(1,14,-24,2.3,.11);
+makeCloud(18,11,-15,1.8,.13);makeCloud(-20,13,4,1.7,.09);
+makeCloud(20,14,7,2.0,.12);makeCloud(0,16,23,1.8,.08);
+
 
 /* ---------- Módulo PlantFactory: geometrias e morfologia por espécie ---------- */
 // Folha orgânica: lâmina lanceolada com borda afilada e nervura central elevada.
@@ -1284,8 +1319,9 @@ for(let i=0;i<25;i++)refresh(i);ui();save();
 const clock={last:performance.now(),elapsed:0,uiAccumulator:0,accumulator:0,raf:0};
 const FIXED_STEP=1/30;
 function renderEnvironment(vd){
+ clouds.forEach(c=>{c.group.position.x+=c.drift*vd;if(c.group.position.x>27)c.group.position.x=-27});
  wk+=((wi?1:0)-wk)*Math.min(1,1.5*vd);
- cur.copy(sky).lerp(tint,wk*.45);R.setClearColor(cur);scene.fog.color.copy(cur);
+ cur.copy(sky).lerp(tint,wk*.22);R.setClearColor(cur);scene.fog.color.copy(cur);
  dmat.opacity=wk*.8;dmat.color.set(wi===2?0xffd84a:0xcfe8ff);dmat.size=wi===2?.16:.09;
  const velocity=wi===2?2:16;
  for(let i=0;i<DN;i++){let y=dp[i*3+1]-velocity*vd;if(y<0)y+=12;dp[i*3+1]=y}
@@ -1363,7 +1399,7 @@ cv.addEventListener('webglcontextlost',event=>{event.preventDefault();toast('Ren
 cv.addEventListener('webglcontextrestored',()=>{for(let i=0;i<GameConfig.PLOT_COUNT;i++)refresh(i);fit();toast('Renderização gráfica restaurada.')});
 toast('Escolha uma semente, plante nos canteiros e colha quando os frutos aparecerem!');
 // Diagnóstico leve: disponível no console para inspeção sem expor o estado mutável.
-window.GardenDiagnostics=Object.freeze({version:'15.8.0',getSnapshot:()=>({money:S.money,seeds:[...S.seeds],basket:S.basket.length,unlocked:S.unlocked,planted:S.plots.filter(Boolean).length,renderer:R.info.render,memory:R.info.memory,botanicalEngine:'8 arquiteturas procedurais independentes + FSPM + competição espacial',plants:plotM.filter(m=>m.userData.g).map(m=>({species:m.userData.g.userData.morph,seed:m.userData.g.userData.seed,fspm:m.userData.g.userData.fspm,botanical:m.userData.g.userData.botanicalStats,ecology:m.userData.g.userData.ecology,biomass:m.userData.g.userData.biomass}))})});
+window.GardenDiagnostics=Object.freeze({version:'15.9.0',getSnapshot:()=>({money:S.money,seeds:[...S.seeds],basket:S.basket.length,unlocked:S.unlocked,planted:S.plots.filter(Boolean).length,renderer:R.info.render,memory:R.info.memory,botanicalEngine:'8 arquiteturas procedurais independentes + FSPM + competição espacial',plants:plotM.filter(m=>m.userData.g).map(m=>({species:m.userData.g.userData.morph,seed:m.userData.g.userData.seed,fspm:m.userData.g.userData.fspm,botanical:m.userData.g.userData.botanicalStats,ecology:m.userData.g.userData.ecology,biomass:m.userData.g.userData.biomass}))})});
 addEventListener('beforeunload',()=>{clearInterval(saveHandle);cancelAnimationFrame(clock.raf);save();resizeObserver?.disconnect();});
 </script>
 </body>
